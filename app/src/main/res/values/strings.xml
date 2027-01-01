@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">कुमकुम होम</string>
+
+    <!-- Setup screen -->
+    <string name="setup_title">कुमकुम होम में\nआपका स्वागत है</string>
+    <string name="setup_subtitle">अपनी होम स्क्रीन को गुलाबी तारों वाली शांत और सुंदर दुनिया बनाने के लिए इसे डिफ़ॉल्ट होम ऐप चुनें।</string>
+    <string name="setup_privacy_note">बिना विज्ञापन • बिना इंटरनेट • सुरक्षित</string>
+    <string name="setup_cta_default">डिफ़ॉल्ट होम ऐप सेट करें</string>
+    <string name="setup_cta_success">सफल! कुमकुम होम तैयार है</string>
+    <string name="setup_success_hint">अब आप जब चाहें इसे हटाएँ तो पुराना लॉन्चर वापस आ जाएगा।</string>
+    <string name="setup_retry_hint">अभी पिछला लॉन्चर ही डिफ़ॉल्ट है — कृपया सेटिंग्स में कुमकुम होम चुनें।</string>
+    <string name="setup_preview_button">अभी होम स्क्रीन देखें</string>
+    <string name="setup_settings_error">डिफ़ॉल्ट होम सेटिंग्स नहीं खुल सकीं</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">सुप्रभात, कुमकुम</string>
+    <string name="greeting_afternoon">शुभ दोपहर, कुमकुम</string>
+    <string name="greeting_evening">शुभ संध्या, कुमकुम</string>
+    <string name="greeting_night">शुभ रात्रि, कुमकुम</string>
+
+    <!-- App drawer -->
+    <string name="drawer_search_placeholder">ऐप खोजें…</string>
+    <string name="drawer_empty_search">कोई ऐप नहीं मिला</string>
+    <string name="drawer_apps_loading">ऐप लोड हो रहे हैं…</string>
+    <string name="drawer_open_hint">सभी ऐप देखने के लिए ऊपर स्वाइप करें</string>
+    <string name="cd_clear_search">खोज साफ़ करें</string>
+    <string name="cd_close_drawer">होम पर वापस जाएँ</string>
+    <string name="cd_page_indicator">पेज %1$d / %2$d</string>
+
+    <!-- Errors -->
+    <string name="app_launch_error">यह ऐप खोला नहीं जा सका</string>
+</resources>

@@ -23,20 +23,20 @@ class ClockFormatterTest {
     }
 
     @Test
-    fun formatsHindiDateAndDayInDevanagari() {
-        val result = ClockFormatter.formatHindiDateAndDay(
+    fun formatsDateAndDayInEnglishIndiaOrder() {
+        val result = ClockFormatter.formatDateAndDay(
             dayOfWeekCalendar = Calendar.FRIDAY,
             dayOfMonth = 1,
             monthZeroIndexed = Calendar.JANUARY
         )
-        assertEquals("शुक्रवार, 1 जनवरी", result)
+        assertEquals("Friday, 1 January", result)
 
-        val sunday = ClockFormatter.formatHindiDateAndDay(
+        val sunday = ClockFormatter.formatDateAndDay(
             dayOfWeekCalendar = Calendar.SUNDAY,
             dayOfMonth = 15,
             monthZeroIndexed = Calendar.AUGUST
         )
-        assertEquals("रविवार, 15 अगस्त", sunday)
+        assertEquals("Sunday, 15 August", sunday)
     }
 
     @Test

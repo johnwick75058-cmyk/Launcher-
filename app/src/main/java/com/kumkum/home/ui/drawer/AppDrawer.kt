@@ -1,6 +1,5 @@
 package com.kumkum.home.ui.drawer
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -38,8 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -59,8 +56,11 @@ import com.kumkum.home.R
 import com.kumkum.home.data.AppRepository
 import com.kumkum.home.data.DockResolver
 import com.kumkum.home.model.AppEntry
+import com.kumkum.home.model.CustomIconSpec
 import com.kumkum.home.ui.components.AppIconItem
+import com.kumkum.home.ui.components.CloseVectorIcon
 import com.kumkum.home.ui.components.GlassContainer
+import com.kumkum.home.ui.components.SearchVectorIcon
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
 
@@ -68,7 +68,7 @@ private const val DRAWER_COLUMNS = 4
 
 /**
  * Full frosted pink-rose App Drawer with concentric glass search pill,
- * instant filtering, alphabetical 4-column grid, and swipe-down-to-close gesture.
+ * instant filtering, alphabetical 4-column grid, icon pack crossfade, and long-press menu.
  */
 @Composable
 fun AppDrawer(
@@ -76,9 +76,12 @@ fun AppDrawer(
     isLoadingApps: Boolean,
     searchQuery: String,
     appRepository: AppRepository,
+    activePackPackage: String,
+    customIcons: Map<String, CustomIconSpec>,
     iconVersion: Int,
     onSearchQueryChange: (String) -> Unit,
     onAppClick: (AppEntry) -> Unit,
+    onAppLongClick: (AppEntry) -> Unit,
     onDragDelta: (Float) -> Unit,
     onDragEnd: (Float) -> Unit,
     onDismiss: () -> Unit,
@@ -97,7 +100,6 @@ fun AppDrawer(
         bottomEnd = 0.dp
     )
 
-    // Allow pulling down smoothly to close when grid is scrolled to the very top
     val nestedScrollConnection = remember(gridState) {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -151,7 +153,6 @@ fun AppDrawer(
                     .navigationBarsPadding()
                     .imePadding()
             ) {
-                // Header drag zone: handle + glass search pill
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -186,7 +187,6 @@ fun AppDrawer(
                             .semantics { contentDescription = closeCd }
                     )
 
-                    // Concentric glass search pill: 40dp drawer radius - 16dp padding - 1dp border = 23dp
                     GlassContainer(
                         cornerRadius = ConcentricMetrics.SearchPillRadius,
                         borderWidth = ConcentricMetrics.SearchPillBorderWidth,
@@ -210,7 +210,7 @@ fun AppDrawer(
                                 ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SearchIcon(
+                            SearchVectorIcon(
                                 color = Color.White.copy(alpha = 0.85f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -261,7 +261,7 @@ fun AppDrawer(
                                         .semantics { contentDescription = clearCd },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CloseIcon(
+                                    CloseVectorIcon(
                                         color = Color.White,
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -273,13 +273,9 @@ fun AppDrawer(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                // Alphabetical 4-column app grid
                 when {
                     isLoadingApps && allApps.isEmpty() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = stringResource(R.string.drawer_apps_loading),
                                 style = TextStyle(
@@ -292,10 +288,7 @@ fun AppDrawer(
                     }
 
                     filteredApps.isEmpty() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = stringResource(R.string.drawer_empty_search),
                                 style = TextStyle(
@@ -335,12 +328,18 @@ fun AppDrawer(
                                     AppIconItem(
                                         app = app,
                                         appRepository = appRepository,
+                                        activePackPackage = activePackPackage,
+                                        customOverride = customIcons[app.componentKey],
                                         iconVersion = iconVersion,
                                         iconSize = iconSize,
                                         showLabel = true,
                                         onClick = { tapped ->
                                             focusManager.clearFocus()
                                             onAppClick(tapped)
+                                        },
+                                        onLongClick = { held ->
+                                            focusManager.clearFocus()
+                                            onAppLongClick(held)
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -351,56 +350,5 @@ fun AppDrawer(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SearchIcon(
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = 1.8.dp.toPx()
-        val radius = size.minDimension * 0.34f
-        val cx = size.width * 0.42f
-        val cy = size.height * 0.42f
-        drawCircle(
-            color = color,
-            radius = radius,
-            center = Offset(cx, cy),
-            style = Stroke(width = strokeWidth)
-        )
-        drawLine(
-            color = color,
-            start = Offset(cx + radius * 0.72f, cy + radius * 0.72f),
-            end = Offset(size.width * 0.88f, size.height * 0.88f),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-private fun CloseIcon(
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val strokeWidth = 1.8.dp.toPx()
-        val inset = size.minDimension * 0.16f
-        drawLine(
-            color = color,
-            start = Offset(inset, inset),
-            end = Offset(size.width - inset, size.height - inset),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(size.width - inset, inset),
-            end = Offset(inset, size.height - inset),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
     }
 }

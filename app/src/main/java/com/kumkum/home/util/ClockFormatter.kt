@@ -15,29 +15,29 @@ data class ClockDigitSlot(
 )
 
 object ClockFormatter {
-    private val hindiDays = arrayOf(
-        "रविवार",     // Calendar.SUNDAY = 1
-        "सोमवार",     // Calendar.MONDAY = 2
-        "मंगलवार",    // Calendar.TUESDAY = 3
-        "बुधवार",     // Calendar.WEDNESDAY = 4
-        "गुरुवार",    // Calendar.THURSDAY = 5
-        "शुक्रवार",   // Calendar.FRIDAY = 6
-        "शनिवार"      // Calendar.SATURDAY = 7
+    private val days = arrayOf(
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday"
     )
 
-    private val hindiMonths = arrayOf(
-        "जनवरी",
-        "फरवरी",
-        "मार्च",
-        "अप्रैल",
-        "मई",
-        "जून",
-        "जुलाई",
-        "अगस्त",
-        "सितंबर",
-        "अक्टूबर",
-        "नवंबर",
-        "दिसंबर"
+    private val months = arrayOf(
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
     )
 
     fun greetingPeriodForHour(hour24: Int): GreetingPeriod {
@@ -50,22 +50,22 @@ object ClockFormatter {
         }
     }
 
-    fun formatHindiDateAndDay(calendar: Calendar): String {
-        return formatHindiDateAndDay(
+    fun formatDateAndDay(calendar: Calendar): String {
+        return formatDateAndDay(
             dayOfWeekCalendar = calendar.get(Calendar.DAY_OF_WEEK),
             dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH),
             monthZeroIndexed = calendar.get(Calendar.MONTH)
         )
     }
 
-    fun formatHindiDateAndDay(
+    fun formatDateAndDay(
         dayOfWeekCalendar: Int,
         dayOfMonth: Int,
         monthZeroIndexed: Int
     ): String {
-        val dayIndex = (dayOfWeekCalendar - Calendar.SUNDAY).coerceIn(0, hindiDays.lastIndex)
-        val monthIndex = monthZeroIndexed.coerceIn(0, hindiMonths.lastIndex)
-        return "${hindiDays[dayIndex]}, $dayOfMonth ${hindiMonths[monthIndex]}"
+        val dayIndex = (dayOfWeekCalendar - Calendar.SUNDAY).coerceIn(0, days.lastIndex)
+        val monthIndex = monthZeroIndexed.coerceIn(0, months.lastIndex)
+        return "${days[dayIndex]}, $dayOfMonth ${months[monthIndex]}"
     }
 
     fun formatTime(hour24: Int, minute: Int, is24Hour: Boolean): String {

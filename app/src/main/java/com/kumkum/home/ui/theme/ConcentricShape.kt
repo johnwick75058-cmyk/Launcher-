@@ -56,4 +56,25 @@ object ConcentricMetrics {
         SetupButtonInnerInset,
         SetupButtonBorderWidth
     )
+
+    // Version 2: Icon context menu (24dp outer - 6dp padding - 1dp border = 17dp inner row)
+    val MenuOuterRadius = 24.dp
+    val MenuBorderWidth = 1.dp
+    val MenuPadding = 6.dp
+    val MenuItemRadius = concentricRadius(MenuOuterRadius, MenuPadding, MenuBorderWidth)
+
+    // Version 2: Edit mode menu pill card (28dp outer - 8dp padding - 1dp border = 19dp inner item)
+    val EditMenuOuterRadius = 28.dp
+    val EditMenuBorderWidth = 1.dp
+    val EditMenuPadding = 8.dp
+    val EditMenuItemRadius = concentricRadius(EditMenuOuterRadius, EditMenuPadding, EditMenuBorderWidth)
+
+    // Version 2: Modal sheets (Customise, Icon Picker, Edit Pages)
+    // 32dp outer - 14dp padding - 1dp border = 17dp inner row/pill/card
+    val SheetOuterRadius = 32.dp
+    val SheetBorderWidth = 1.dp
+    val SheetPadding = 14.dp
+    val SheetInnerRadius = concentricRadius(SheetOuterRadius, SheetPadding, SheetBorderWidth)
+    val SheetInnerCardPadding = 6.dp
+    val SheetInnerBadgeRadius = concentricRadius(SheetInnerRadius, SheetInnerCardPadding, 1.dp)
 }

@@ -29,6 +29,12 @@ class ConcentricShapeTest {
         assertEquals(15.dp, ConcentricMetrics.SetupInnerRadius)
         assertEquals(10.dp, ConcentricMetrics.SetupButtonInnerRadius)
 
+        // Version 2 overlays & menus
+        assertEquals(17.dp, ConcentricMetrics.MenuItemRadius)
+        assertEquals(19.dp, ConcentricMetrics.EditMenuItemRadius)
+        assertEquals(17.dp, ConcentricMetrics.SheetInnerRadius)
+        assertEquals(10.dp, ConcentricMetrics.SheetInnerBadgeRadius)
+
         val tileRadius = iconCornerRadius(60.dp)
         assertEquals(13.2f, tileRadius.value, 0.01f)
     }

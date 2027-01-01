@@ -52,7 +52,7 @@ private const val DIGIT_ROLL_DURATION_MS = 250
 
 /**
  * Large thin top clock with per-digit 250ms rolling animation on minute changes,
- * Hindi date/day line, and time-of-day greeting for कुमकुम.
+ * English (India) date/day line, and time-of-day greeting for Kumkum.
  * Updated purely via Android's ACTION_TIME_TICK system broadcast (no polling or wake locks).
  */
 @Composable
@@ -106,8 +106,8 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
         ClockFormatter.formatTime(hour24, minute, is24Hour)
     }
     val digitSlots = remember(formattedTime) { ClockFormatter.toDigitSlots(formattedTime) }
-    val hindiDate = remember(calendar.get(Calendar.YEAR), calendar.get(Calendar.DAY_OF_YEAR)) {
-        ClockFormatter.formatHindiDateAndDay(calendar)
+    val formattedDate = remember(calendar.get(Calendar.YEAR), calendar.get(Calendar.DAY_OF_YEAR)) {
+        ClockFormatter.formatDateAndDay(calendar)
     }
     val greetingRes = when (ClockFormatter.greetingPeriodForHour(hour24)) {
         GreetingPeriod.MORNING -> R.string.greeting_morning
@@ -198,7 +198,7 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = hindiDate,
+            text = formattedDate,
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Normal,

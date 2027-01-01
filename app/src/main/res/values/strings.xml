@@ -1,33 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">कुमकुम होम</string>
+    <string name="app_name">Kumkum Home</string>
 
     <!-- Setup screen -->
-    <string name="setup_title">कुमकुम होम में\nआपका स्वागत है</string>
-    <string name="setup_subtitle">अपनी होम स्क्रीन को गुलाबी तारों वाली शांत और सुंदर दुनिया बनाने के लिए इसे डिफ़ॉल्ट होम ऐप चुनें।</string>
-    <string name="setup_privacy_note">बिना विज्ञापन • बिना इंटरनेट • सुरक्षित</string>
-    <string name="setup_cta_default">डिफ़ॉल्ट होम ऐप सेट करें</string>
-    <string name="setup_cta_success">सफल! कुमकुम होम तैयार है</string>
-    <string name="setup_success_hint">अब आप जब चाहें इसे हटाएँ तो पुराना लॉन्चर वापस आ जाएगा।</string>
-    <string name="setup_retry_hint">अभी पिछला लॉन्चर ही डिफ़ॉल्ट है — कृपया सेटिंग्स में कुमकुम होम चुनें।</string>
-    <string name="setup_preview_button">अभी होम स्क्रीन देखें</string>
-    <string name="setup_settings_error">डिफ़ॉल्ट होम सेटिंग्स नहीं खुल सकीं</string>
+    <string name="setup_title">Welcome to\nKumkum Home</string>
+    <string name="setup_subtitle">Set Kumkum Home as your default home app for a calm pink shooting-stars home screen.</string>
+    <string name="setup_privacy_note">No ads • No internet • Safe to uninstall</string>
+    <string name="setup_cta_default">Set as default home app</string>
+    <string name="setup_cta_success">All set! Kumkum Home is ready</string>
+    <string name="setup_success_hint">Uninstalling anytime returns your phone to its previous launcher.</string>
+    <string name="setup_retry_hint">Your previous launcher is still default — please choose Kumkum Home in settings.</string>
+    <string name="setup_preview_button">Preview home screen</string>
+    <string name="setup_settings_error">Could not open default home settings</string>
 
     <!-- Greetings -->
-    <string name="greeting_morning">सुप्रभात, कुमकुम</string>
-    <string name="greeting_afternoon">शुभ दोपहर, कुमकुम</string>
-    <string name="greeting_evening">शुभ संध्या, कुमकुम</string>
-    <string name="greeting_night">शुभ रात्रि, कुमकुम</string>
+    <string name="greeting_morning">Good morning, Kumkum</string>
+    <string name="greeting_afternoon">Good afternoon, Kumkum</string>
+    <string name="greeting_evening">Good evening, Kumkum</string>
+    <string name="greeting_night">Good night, Kumkum</string>
 
     <!-- App drawer -->
-    <string name="drawer_search_placeholder">ऐप खोजें…</string>
-    <string name="drawer_empty_search">कोई ऐप नहीं मिला</string>
-    <string name="drawer_apps_loading">ऐप लोड हो रहे हैं…</string>
-    <string name="drawer_open_hint">सभी ऐप देखने के लिए ऊपर स्वाइप करें</string>
-    <string name="cd_clear_search">खोज साफ़ करें</string>
-    <string name="cd_close_drawer">होम पर वापस जाएँ</string>
-    <string name="cd_page_indicator">पेज %1$d / %2$d</string>
+    <string name="drawer_search_placeholder">Search apps…</string>
+    <string name="drawer_empty_search">No apps found</string>
+    <string name="drawer_apps_loading">Loading apps…</string>
+    <string name="drawer_open_hint">Swipe up for all apps</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_close_drawer">Back to home</string>
+    <string name="cd_page_indicator">Page %1$d of %2$d</string>
 
-    <!-- Errors -->
-    <string name="app_launch_error">यह ऐप खोला नहीं जा सका</string>
+    <!-- Icon context menu -->
+    <string name="menu_change_icon">Change icon</string>
+    <string name="menu_reset_icon">Reset icon</string>
+    <string name="menu_app_info">App info</string>
+    <string name="menu_uninstall">Uninstall</string>
+    <string name="menu_add_to_home">Add to home</string>
+    <string name="menu_remove_from_home">Remove from home</string>
+    <string name="toast_added_to_home">Added to home screen</string>
+    <string name="toast_removed_from_home">Removed from home screen</string>
+
+    <!-- Edit mode -->
+    <string name="edit_add_widget">Add Widget</string>
+    <string name="edit_add_widget_soon">Coming in Version 3</string>
+    <string name="edit_customise">Customise</string>
+    <string name="edit_wallpaper">Edit Wallpaper</string>
+    <string name="edit_pages">Edit Pages</string>
+    <string name="edit_done">Done</string>
+    <string name="cd_remove_icon">Remove %1$s from home</string>
+    <string name="wallpaper_picker_title">Choose wallpaper</string>
+    <string name="wallpaper_picker_error">Could not open wallpaper picker</string>
+
+    <!-- Edit pages -->
+    <string name="pages_title">Edit Pages</string>
+    <string name="pages_subtitle">Choose which home pages are shown.</string>
+    <string name="pages_page_label">Page %1$d</string>
+    <string name="pages_app_count">%1$d apps</string>
+    <string name="pages_last_visible">At least one page must stay visible</string>
+
+    <!-- Customise / Icon pack settings -->
+    <string name="customise_title">Customise</string>
+    <string name="customise_subtitle">Choose an icon pack for your home screen, dock and drawer.</string>
+    <string name="customise_default_icons">Default icons</string>
+    <string name="customise_default_icons_desc">Original app icons inside rounded tiles</string>
+    <string name="customise_no_packs">No icon packs installed yet. Install any ADW or Nova icon pack from the Play Store to see it here.</string>
+    <string name="customise_pack_count">%1$d icons</string>
+    <string name="customise_pack_applied">Icon pack applied</string>
+    <string name="customise_default_applied">Default icons applied</string>
+
+    <!-- Icon picker -->
+    <string name="picker_title">Change icon</string>
+    <string name="picker_search_placeholder">Search icons…</string>
+    <string name="picker_choose_gallery">Choose from gallery</string>
+    <string name="picker_reset_icon">Reset icon</string>
+    <string name="picker_empty_pack">Select an icon pack in Customise to browse icons here, or choose any photo from your gallery.</string>
+    <string name="picker_no_matches">No matching icons</string>
+    <string name="picker_loading">Loading icon pack…</string>
+    <string name="picker_gallery_error">Could not load that image</string>
+    <string name="picker_icon_updated">Icon updated</string>
+    <string name="picker_icon_reset">Icon reset to default</string>
+
+    <!-- General -->
+    <string name="cd_close">Close</string>
+    <string name="app_launch_error">Could not open this app</string>
+    <string name="action_error">Could not complete this action</string>
 </resources>

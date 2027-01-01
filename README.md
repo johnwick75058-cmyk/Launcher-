@@ -1,44 +1,46 @@
-# कुमकुम होम (Kumkum Home) — Version 1
+# Kumkum Home — Version 2
 
-एक हल्का, तेज़, निजी और सुरक्षित Android होम-स्क्रीन लॉन्चर — Kotlin और Jetpack Compose में बनाया गया।
+A light, fast, private, and safe Android home-screen launcher built with Kotlin and Jetpack Compose.
 
-- **कोई विज्ञापन नहीं**, **कोई ट्रैकिंग नहीं**, **कोई इंटरनेट अनुमति नहीं** (`0` permissions)।
-- **कोई बैकग्राउंड सर्विस नहीं**, **कोई wake lock नहीं** — मिड-रेंज फ़ोन पर स्मूद और बैटरी के लिए हल्का।
-- **पूरी तरह सुरक्षित**: अनइंस्टॉल करते ही फ़ोन अपने पुराने लॉन्चर पर लौट जाता है।
-- **Android 8.0 (API 26)+**, केवल पोर्ट्रेट मोड, Android 12+ पर असली `RenderEffect` ग्लास ब्लर और पुराने वर्ज़न पर ट्रांसलूसेंट पिंक-व्हाइट ग्लास फ़ॉलबैक।
-
----
-
-## Version 1 में क्या है
-
-- **लॉन्चर कोर**: `MAIN + HOME + DEFAULT`, `singleTask`, `excludeFromRecents`।
-- **हिंदी सेटअप स्क्रीन**: पहली बार खोलने पर डिफ़ॉल्ट होम सेटिंग्स खोलने का बटन; डिफ़ॉल्ट बनने पर बटन लोडर में बदलकर चेकमार्क ड्रॉ करता है।
-- **पिंक शूटिंग-स्टार्स थीम**: गहरे रोज़ से सॉफ़्ट ब्लश ग्रेडिएंट आसमान, स्थिर सफेद तारे, और हर 6–10 सेकंड में ~900ms का शूटिंग स्टार (बैकग्राउंड में या स्क्रीन बंद होने पर पॉज़ हो जाता है)।
-- **घड़ी व अभिवादन**: ऊपर पतले अक्षरों में बड़ा समय, नीचे हिंदी में दिन व तारीख, और समय के अनुसार अभिवादन (`सुप्रभात` / `शुभ दोपहर` / `शुभ संध्या` / `शुभ रात्रि`) — **कुमकुम** नाम के साथ।
-- **iPhone-स्टाइल होम स्क्रीन**: 4-कॉलम आइकन ग्रिड, स्लाइडिंग पिल पेज डॉट्स, और नीचे फ़्लोटिंग ग्लास डॉक (Phone, Messages, Camera, और अगर इंस्टॉल हो तो WhatsApp)।
-- **Concentric Corners नियम**: डॉक, आइकन टाइल्स, सेटअप कार्ड, ऐप ड्रॉअर और सर्च पिल — हर जगह `inner = outer - padding - border`।
-- **बेसिक ऐप ड्रॉअर**: ऊपर स्वाइप करें (~300ms स्प्रिंग), होम 0.96 पर स्केल व हल्का डिम होता है, ऊपर ग्लास सर्च पिल (तुरंत फ़िल्टर), 4-कॉलम वर्णमाला ग्रिड, और Back दबाने पर होम पर वापसी।
-- **Micro-interactions**:
-  - Icon press: `90ms` में `0.92` स्केल, रिलीज़ पर स्प्रिंग बैक।
-  - Clock minute change: केवल बदला हुआ अंक `250ms` में रोल।
-  - Setup success button: खुद का लोडर बनकर फिर चेकमार्क ड्रॉ करता है।
-  - Page swipe: उँगली के साथ मूवमेंट, ~`300ms` स्प्रिंग सेटल, स्लाइडिंग पिल पेज डॉट्स।
-
-> **Version 1 सीमा**: इसमें अभी icon packs, widgets, to-do, reminders, music minutes, या study timer शामिल नहीं हैं — वे बाद के वर्ज़न के लिए रखे गए हैं।
+- **No ads, no tracking, no internet permission** (`0` app permissions).
+- **No background services, no wake locks** — light on battery and smooth on mid-range phones.
+- **Safe to remove**: uninstalling returns your phone immediately to its previous launcher.
+- **English (India)** UI, **portrait only**, **Android 8.0 (API 26)+** (`RenderEffect` blur on Android 12+ with graceful translucent fallback below).
 
 ---
 
-## आवश्यकताएँ
+## Features
 
-- JDK 17 या 21
-- Android SDK (`compileSdk 35`, `build-tools 34.0.0` या `35.0.0`, `platform-tools` / `adb`)
-- Gradle 8.8 (रिपॉज़िटरी में `./gradlew` शामिल है)
+### Version 1 (retained)
+- **Launcher core**: `MAIN + HOME + DEFAULT`, `singleTask`, `excludeFromRecents`, plus `LAUNCHER` entry for easy first-open setup.
+- **Onboarding setup screen**: Opens Android's default home-app settings; detects when Kumkum Home becomes default and morphs the button into a loader, then draws a checkmark.
+- **Pink shooting-stars theme**: Deep-rose-to-soft-blush gradient sky with static white stars and an occasional shooting star every `6–10s` (`~900ms`, paused in background or when screen is off).
+- **Rolling clock & greeting**: Large thin time updated via `ACTION_TIME_TICK` (only the changed digit rolls over `250ms`), English (India) day/date, and greeting (`Good morning` / `Good afternoon` / `Good evening` / `Good night, Kumkum`).
+- **iPhone-style home screen**: 4-column paged icon grid, sliding pill page dots, and a 4-slot floating frosted glass dock (Phone, Messages, Camera, WhatsApp if installed).
+- **App drawer**: Swipe up (`~300ms` spring, home scales to `0.96` and dims), instant glass search pill, 4-column alphabetical grid, Back returns home.
+- **Concentric corners everywhere**: `inner radius = outer radius - padding - border width` across the dock, tiles, cards, menus, and sheets.
+- **Icon press micro-interaction**: Scales to `0.92` in `90ms`, springs back on release.
+
+### Version 2 (new)
+- **Icon packs (ADW / Nova format)**: Parses `appfilter.xml` (and `drawable.xml`) to map component names to pack icons. Choose an installed pack or **Default icons** under **long-press empty home > Customise**. Applies immediately across home, dock, and drawer with a smooth `200ms` crossfade. Missing pack icons fall back cleanly to original icons inside rounded tiles. Saved locally with DataStore; if the pack is uninstalled, falls back quietly to default icons.
+- **Single-icon customisation**: Long-press any icon (home, dock, or drawer) for a concentric pink glass menu: **Change icon**, **Reset icon** (when customised), **Add / Remove from home**, **App info**, and **Uninstall**. **Change icon** opens a searchable pack icon grid plus **Choose from gallery** (zero-permission photo picker, center-cropped to a rounded square and saved locally so it survives restarts).
+- **iPhone-style Edit Mode**: Long-press an empty home area to start gentle alternating `~2°` jiggle, minus badges to remove icons from home (without uninstalling), and a pink glass menu with **Add Widget** (disabled — coming in Version 3), **Customise**, **Edit Wallpaper**, and **Edit Pages** (page thumbnails with show/hide toggles). Drag icons to rearrange on a page (`~250ms` spring slide-aside), across pages, or into/out of dock slots. Tap empty space or press Back to exit with a soft `200ms` settle.
+
+> **Deferred to future versions**: Widgets, to-do, reminders, music minutes, big message, and study timer are intentionally not part of Version 2.
 
 ---
 
-## `app-release.apk` कैसे बनाएँ (Build Release APK)
+## Requirements
 
-### 1. रिलीज़ कीस्टोर बनाएँ (पहली बार केवल एक बार)
+- JDK 17 or 21
+- Android SDK (`compileSdk 35`, `build-tools 34.0.0` or `35.0.0`, `platform-tools` / `adb`)
+- Gradle 8.8 (`./gradlew` is included)
+
+---
+
+## Build `app-release.apk`
+
+### 1. Create a release keystore (first time only)
 
 ```bash
 keytool -genkeypair -v \
@@ -48,9 +50,9 @@ keytool -genkeypair -v \
   -validity 10000
 ```
 
-> `*.jks`, `*.keystore`, और `keystore.properties` पहले से `.gitignore` में हैं — इन्हें कभी Git में कमिट न करें।
+> `*.jks`, `*.keystore`, and `keystore.properties` are already in `.gitignore` — never commit signing secrets.
 
-### 2. प्रोजेक्ट रूट में `keystore.properties` बनाएँ
+### 2. Add `keystore.properties` in the project root
 
 ```properties
 storeFile=kumkum-release.jks
@@ -59,21 +61,21 @@ keyAlias=kumkum
 keyPassword=YOUR_KEY_PASSWORD
 ```
 
-### 3. Signed Release APK बिल्ड करें
+### 3. Build the release APK
 
 ```bash
 ./gradlew assembleRelease
 ```
 
-बिल्ड पूरा होने के बाद APK यहाँ मिलेगा:
+Output path:
 
 ```text
 app/build/outputs/apk/release/app-release.apk
 ```
 
-*(अगर `keystore.properties` नहीं है, तो Gradle `app-release-unsigned.apk` बनाता है — जिसे सीधे फ़ोन पर इंस्टॉल करने से पहले `apksigner` से साइन करना होगा। त्वरित व्यक्तिगत टेस्टिंग के लिए `./gradlew assembleDebug` से `app/build/outputs/apk/debug/app-debug.apk` भी बनाया जा सकता है।)*
+*(Without `keystore.properties`, Gradle outputs `app-release-unsigned.apk`, which must be signed with `apksigner` before installing on a phone. For quick local testing, `./gradlew assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk`.)*
 
-### यूनिट टेस्ट और Lint चलाएँ
+### Run tests & Lint
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug
@@ -81,35 +83,30 @@ app/build/outputs/apk/release/app-release.apk
 
 ---
 
-## फ़ोन पर कैसे इंस्टॉल करें
+## Install on your phone
 
-### विकल्प A: USB (`adb`) से
-
-फ़ोन में **Developer Options → USB Debugging** चालू करें और चलाएँ:
+**Via USB (`adb`)** (enable Developer Options → USB Debugging):
 
 ```bash
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-### विकल्प B: सीधे फ़ोन पर कॉपी करके
-
-1. `app-release.apk` को फ़ोन में भेजें (USB, ड्राइव, या लोकल शेयर)।
-2. फ़ाइल पर टैप करें और ज़रूरत हो तो **Install unknown apps** की अनुमति देकर इंस्टॉल करें।
+**Via file copy**: Copy `app-release.apk` to your phone, tap it, allow **Install unknown apps** if prompted, and install.
 
 ---
 
-## डिफ़ॉल्ट होम ऐप (Default Home) कैसे सेट करें
+## Set as default home app
 
-1. इंस्टॉल के बाद **कुमकुम होम** ऐप खोलें।
-2. हिंदी सेटअप स्क्रीन पर **“डिफ़ॉल्ट होम ऐप सेट करें”** बटन दबाएँ।
-3. Android की **Default home app** सेटिंग्स में **कुमकुम होम** चुनें।
-4. वापस आने पर बटन अपने-आप लोडर में बदलकर चेकमार्क दिखाएगा और होम स्क्रीन खुल जाएगी।
+1. Open **Kumkum Home** after installing.
+2. Tap **Set as default home app** on the setup screen.
+3. Choose **Kumkum Home** in Android's **Default home app** settings.
+4. When you return, the button morphs into a loader, draws a checkmark, and opens your home screen.
 
-*(आप चाहें तो कभी भी Android **Settings → Apps → Default apps → Home app** से इसे बदल सकते हैं।)*
+*(You can change it anytime in **Settings → Apps → Default apps → Home app**.)*
 
 ---
 
-## सुरक्षित रूप से कैसे हटाएँ (Safe Removal)
+## Remove safely
 
-1. Android **Settings → Apps → कुमकुम होम** खोलें और **Uninstall** दबाएँ (या पहले **Settings → Apps → Default apps → Home app** में पुराना लॉन्चर चुनकर फिर अनइंस्टॉल करें)।
-2. **कुमकुम होम** हटते ही आपका फ़ोन तुरंत अपने पिछले लॉन्चर पर वापस चला जाएगा — कोई डेटा या सेटिंग खराब नहीं होती।
+1. Open **Settings → Apps → Kumkum Home** and tap **Uninstall** (or switch back to your previous launcher in **Settings → Apps → Default apps → Home app** first).
+2. Android immediately returns to your previous launcher with no leftover services or system changes.

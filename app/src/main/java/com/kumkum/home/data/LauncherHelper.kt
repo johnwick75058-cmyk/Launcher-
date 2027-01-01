@@ -29,18 +29,7 @@ object LauncherHelper {
             Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
             Intent(Settings.ACTION_SETTINGS)
         )
-        for (intent in candidates) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try {
-                context.startActivity(intent)
-                return true
-            } catch (_: ActivityNotFoundException) {
-                // Try next fallback intent
-            } catch (_: SecurityException) {
-                // Try next fallback intent
-            }
-        }
-        return false
+        return startFirstAvailable(context, candidates)
     }
 
     fun launchApp(context: Context, app: AppEntry): Boolean {
@@ -49,14 +38,33 @@ object LauncherHelper {
             component = ComponentName(app.packageName, app.activityName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         }
-        return try {
-            context.startActivity(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            false
+        return startSafe(context, intent)
+    }
+
+    fun openAppInfo(context: Context, packageName: String): Boolean {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        return startSafe(context, intent)
+    }
+
+    fun openUninstallPrompt(context: Context, packageName: String): Boolean {
+        val intent = Intent(Intent.ACTION_DELETE).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startSafe(context, intent)
+    }
+
+    fun openWallpaperPicker(context: Context, chooserTitle: String): Boolean {
+        val wallpaperIntent = Intent(Intent.ACTION_SET_WALLPAPER)
+        val chooser = Intent.createChooser(wallpaperIntent, chooserTitle).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startSafe(context, chooser) || startSafe(context, wallpaperIntent.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
     }
 
     fun resolveDockCandidates(packageManager: PackageManager): DockCandidates {
@@ -83,6 +91,25 @@ object LauncherHelper {
             messagesPackage = messagesPkg,
             cameraPackage = cameraPkg
         )
+    }
+
+    private fun startFirstAvailable(context: Context, intents: List<Intent>): Boolean {
+        for (intent in intents) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (startSafe(context, intent)) return true
+        }
+        return false
+    }
+
+    private fun startSafe(context: Context, intent: Intent): Boolean {
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun resolvePackageName(packageManager: PackageManager, intent: Intent): String? {

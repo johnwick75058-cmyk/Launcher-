@@ -8,12 +8,12 @@ import org.junit.Test
 
 class DockResolverTest {
 
-    private val phone = AppEntry("फ़ोन", "com.google.android.dialer", "Dialer")
-    private val messages = AppEntry("संदेश", "com.google.android.apps.messaging", "Messages")
-    private val camera = AppEntry("कैमरा", "com.android.camera2", "Camera")
+    private val phone = AppEntry("Phone", "com.google.android.dialer", "Dialer")
+    private val messages = AppEntry("Messages", "com.google.android.apps.messaging", "Messages")
+    private val camera = AppEntry("Camera", "com.android.camera2", "Camera")
     private val whatsapp = AppEntry("WhatsApp", "com.whatsapp", "Main")
     private val whatsappBiz = AppEntry("WhatsApp Business", "com.whatsapp.w4b", "Main")
-    private val calculator = AppEntry("कैलकुलेटर", "com.android.calculator2", "Calc")
+    private val calculator = AppEntry("Calculator", "com.android.calculator2", "Calc")
     private val music = AppEntry("Music", "com.example.music", "Main")
 
     @Test
@@ -53,10 +53,10 @@ class DockResolverTest {
     }
 
     @Test
-    fun filterAppsMatchesCaseInsensitiveHindiAndEnglish() {
+    fun filterAppsMatchesCaseInsensitiveQueries() {
         val all = listOf(calculator, camera, music, whatsapp)
         assertEquals(listOf(whatsapp), DockResolver.filterApps(all, "whats"))
-        assertEquals(listOf(camera), DockResolver.filterApps(all, "कैम"))
+        assertEquals(listOf(camera), DockResolver.filterApps(all, "CAM"))
         assertEquals(all, DockResolver.filterApps(all, "   "))
     }
 

@@ -40,12 +40,14 @@
 
     <!-- Edit mode -->
     <string name="edit_add_widget">Add Widget</string>
-    <string name="edit_add_widget_soon">Coming in Version 3</string>
     <string name="edit_customise">Customise</string>
     <string name="edit_wallpaper">Edit Wallpaper</string>
     <string name="edit_pages">Edit Pages</string>
     <string name="edit_done">Done</string>
     <string name="cd_remove_icon">Remove %1$s from home</string>
+    <string name="cd_remove_widget">Remove widget</string>
+    <string name="cd_resize_widget_right">Resize widget width</string>
+    <string name="cd_resize_widget_bottom">Resize widget height</string>
     <string name="wallpaper_picker_title">Choose wallpaper</string>
     <string name="wallpaper_picker_error">Could not open wallpaper picker</string>
 
@@ -53,11 +55,14 @@
     <string name="pages_title">Edit Pages</string>
     <string name="pages_subtitle">Choose which home pages are shown.</string>
     <string name="pages_page_label">Page %1$d</string>
-    <string name="pages_app_count">%1$d apps</string>
+    <string name="pages_app_count">%1$d items</string>
     <string name="pages_last_visible">At least one page must stay visible</string>
 
-    <!-- Customise / Icon pack settings -->
-    <string name="customise_title">Customise</string>
+    <!-- Settings / Customise hub -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_tab_icons">Icon Packs</string>
+    <string name="settings_tab_todo">To Do</string>
+    <string name="settings_tab_days">Important Days</string>
     <string name="customise_subtitle">Choose an icon pack for your home screen, dock and drawer.</string>
     <string name="customise_default_icons">Default icons</string>
     <string name="customise_default_icons_desc">Original app icons inside rounded tiles</string>
@@ -71,12 +76,61 @@
     <string name="picker_search_placeholder">Search icons…</string>
     <string name="picker_choose_gallery">Choose from gallery</string>
     <string name="picker_reset_icon">Reset icon</string>
-    <string name="picker_empty_pack">Select an icon pack in Customise to browse icons here, or choose any photo from your gallery.</string>
+    <string name="picker_empty_pack">Select an icon pack in Settings to browse icons here, or choose any photo from your gallery.</string>
     <string name="picker_no_matches">No matching icons</string>
     <string name="picker_loading">Loading icon pack…</string>
     <string name="picker_gallery_error">Could not load that image</string>
     <string name="picker_icon_updated">Icon updated</string>
     <string name="picker_icon_reset">Icon reset to default</string>
+
+    <!-- Widgets & Widget Picker -->
+    <string name="widget_picker_title">Add Widget</string>
+    <string name="widget_picker_search">Search widgets…</string>
+    <string name="widget_picker_builtin">Kumkum Home</string>
+    <string name="widget_picker_empty">No matching widgets found</string>
+    <string name="widget_picker_loading">Loading widgets…</string>
+    <string name="widget_todo_small">To Do (Small)</string>
+    <string name="widget_todo_wide">To Do (Wide)</string>
+    <string name="widget_size_label">%1$d × %2$d</string>
+    <string name="widget_bind_denied">Widget permission was not granted, so it was not added.</string>
+    <string name="widget_config_cancelled">Widget setup was cancelled.</string>
+    <string name="widget_unavailable">Widget unavailable</string>
+    <string name="widget_added">Widget added to home</string>
+    <string name="widget_removed">Widget removed from home</string>
+
+    <!-- Built-in To Do -->
+    <string name="todo_title">To Do</string>
+    <string name="todo_empty">Nothing here. Add your first task.</string>
+    <string name="todo_add_title">Add task</string>
+    <string name="todo_input_placeholder">What would you like to do?</string>
+    <string name="todo_add_button">Add</string>
+    <string name="todo_cancel_button">Cancel</string>
+    <string name="todo_remaining_count">%1$d left</string>
+    <string name="cd_add_todo">Add task</string>
+    <string name="cd_toggle_todo">Mark %1$s as done</string>
+
+    <!-- Important Days -->
+    <string name="days_subtitle">Upcoming reminders appear softly at the top of home 24 hours before.</string>
+    <string name="days_empty">No upcoming important days yet. Tap + to add one.</string>
+    <string name="days_add_button">Add day</string>
+    <string name="days_edit_title">Edit important day</string>
+    <string name="days_add_title">Add important day</string>
+    <string name="days_title_placeholder">Title (for example, Optometry test)</string>
+    <string name="days_pick_time">Optional time</string>
+    <string name="days_clear_time">Clear time</string>
+    <string name="days_notify_label">Notify 24 hours before &amp; morning of</string>
+    <string name="days_save">Save</string>
+    <string name="days_tomorrow_prefix">Tomorrow: %1$s</string>
+    <string name="days_today_prefix">Today: %1$s</string>
+    <string name="days_more_count">+%1$d more</string>
+    <string name="days_delete_cd">Delete %1$s</string>
+    <string name="days_edit_cd">Edit %1$s</string>
+    <string name="notif_rationale_title">Gentle reminders</string>
+    <string name="notif_rationale_body">Allow notifications so Kumkum Home can remind you softly 24 hours before and on the morning of your important days.</string>
+    <string name="notif_rationale_allow">Allow</string>
+    <string name="notif_rationale_later">Not now</string>
+    <string name="notif_channel_name">Important Days</string>
+    <string name="notif_channel_desc">Optional reminders 24 hours before and on the morning of important days</string>
 
     <!-- General -->
     <string name="cd_close">Close</string>

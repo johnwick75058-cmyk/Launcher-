@@ -1,10 +1,17 @@
 package com.kumkum.home
 
+import android.Manifest
+import android.app.Activity
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -34,11 +41,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -50,12 +60,18 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kumkum.home.data.AppRepository
 import com.kumkum.home.data.HomeLayoutManager
+import com.kumkum.home.data.ImportantDayLogic
 import com.kumkum.home.data.LauncherHelper
 import com.kumkum.home.data.LauncherPreferences
 import com.kumkum.home.data.PreferencesStore
+import com.kumkum.home.data.TodoLogic
 import com.kumkum.home.model.AppEntry
 import com.kumkum.home.model.CustomIconSpec
+import com.kumkum.home.model.ImportantDay
 import com.kumkum.home.model.LauncherLayoutState
+import com.kumkum.home.model.PlacedWidget
+import com.kumkum.home.model.WidgetKind
+import com.kumkum.home.reminders.ReminderScheduler
 import com.kumkum.home.ui.components.ShootingStarsSky
 import com.kumkum.home.ui.drawer.AppDrawer
 import com.kumkum.home.ui.home.HomeScreen
@@ -63,19 +79,36 @@ import com.kumkum.home.ui.overlays.CustomiseOverlay
 import com.kumkum.home.ui.overlays.EditPagesOverlay
 import com.kumkum.home.ui.overlays.IconActionMenuOverlay
 import com.kumkum.home.ui.overlays.IconPickerOverlay
+import com.kumkum.home.ui.overlays.NotificationRationaleOverlay
+import com.kumkum.home.ui.overlays.SettingsTab
 import com.kumkum.home.ui.setup.SetupScreen
 import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.ui.theme.KumkumHomeTheme
+import com.kumkum.home.ui.widgets.AddTodoDialogOverlay
+import com.kumkum.home.ui.widgets.WidgetPickerOverlay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.UUID
+
+private const val APPWIDGET_HOST_ID = 1024
 
 private val DrawerSpringSpec = spring<Float>(
     dampingRatio = 0.85f,
     stiffness = 420f
 )
 
+private data class PendingWidgetBind(
+    val appWidgetId: Int,
+    val providerInfo: AppWidgetProviderInfo,
+    val colSpan: Int,
+    val rowSpan: Int,
+    val targetPageIndex: Int
+)
+
 class MainActivity : ComponentActivity() {
     private var homePressSignal = mutableIntStateOf(0)
+    private lateinit var appWidgetHost: AppWidgetHost
+    private lateinit var appWidgetManager: AppWidgetManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +116,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
+
+        appWidgetHost = AppWidgetHost(applicationContext, APPWIDGET_HOST_ID)
+        appWidgetManager = AppWidgetManager.getInstance(applicationContext)
+        ReminderScheduler.ensureNotificationChannel(applicationContext)
 
         val appRepository = AppRepository(applicationContext)
         val preferencesStore = PreferencesStore(applicationContext)
@@ -92,9 +129,29 @@ class MainActivity : ComponentActivity() {
                 KumkumLauncherApp(
                     appRepository = appRepository,
                     preferencesStore = preferencesStore,
+                    appWidgetHost = appWidgetHost,
+                    appWidgetManager = appWidgetManager,
                     homePressCounter = homePressSignal.intValue
                 )
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        try {
+            appWidgetHost.startListening()
+        } catch (_: Exception) {
+            // Safe guard against buggy OEM AppWidgetService states
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        try {
+            appWidgetHost.stopListening()
+        } catch (_: Exception) {
+            // Safe guard
         }
     }
 
@@ -111,6 +168,8 @@ class MainActivity : ComponentActivity() {
 private fun KumkumLauncherApp(
     appRepository: AppRepository,
     preferencesStore: PreferencesStore,
+    appWidgetHost: AppWidgetHost,
+    appWidgetManager: AppWidgetManager,
     homePressCounter: Int
 ) {
     val context = LocalContext.current
@@ -119,6 +178,41 @@ private fun KumkumLauncherApp(
     val focusManager = LocalFocusManager.current
 
     val prefs by preferencesStore.preferencesFlow.collectAsState(initial = LauncherPreferences())
+
+    // Shared minute-tick timestamp driving both RollingClockHeader and ImportantDayBanner
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    DisposableEffect(context, lifecycleOwner) {
+        val timeReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(
+            context,
+            timeReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_START) {
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            try {
+                context.unregisterReceiver(timeReceiver)
+            } catch (_: IllegalArgumentException) {
+                // Already unregistered
+            }
+        }
+    }
 
     var isDefaultLauncher by remember { mutableStateOf(LauncherHelper.isDefaultLauncher(context)) }
     var showHomeAfterSetup by remember { mutableStateOf(isDefaultLauncher) }
@@ -129,18 +223,28 @@ private fun KumkumLauncherApp(
     var allApps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var layoutState by remember { mutableStateOf(LauncherLayoutState()) }
     var gridPageSize by remember { mutableIntStateOf(12) }
+    var currentHomePageIndex by remember { mutableIntStateOf(0) }
     var isLoadingApps by remember { mutableStateOf(true) }
     var iconVersion by remember { mutableIntStateOf(0) }
 
-    // Active Version 2 UI states
+    // UI overlay states
     var isEditing by remember { mutableStateOf(false) }
     var menuApp by remember { mutableStateOf<AppEntry?>(null) }
     var pickerApp by remember { mutableStateOf<AppEntry?>(null) }
-    var showCustomise by remember { mutableStateOf(false) }
+    var settingsTab by remember { mutableStateOf<SettingsTab?>(null) }
     var showEditPages by remember { mutableStateOf(false) }
+    var showWidgetPicker by remember { mutableStateOf(false) }
+    var showAddTodoDialog by remember { mutableStateOf(false) }
     var pendingGalleryApp by remember { mutableStateOf<AppEntry?>(null) }
+    var pendingWidgetBind by remember { mutableStateOf<PendingWidgetBind?>(null) }
+    var pendingNotifCallback by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    // Quietly fall back to default icons if the selected icon pack was uninstalled
+    // Active reminders for the home screen top banner
+    val activeReminders = remember(prefs.importantDays, nowMillis) {
+        ImportantDayLogic.getActiveReminders(prefs.importantDays, nowMillis)
+    }
+
+    // Quietly fall back to default icons if selected icon pack is uninstalled
     LaunchedEffect(prefs.selectedIconPack, iconVersion) {
         val pack = prefs.selectedIconPack
         if (pack.isNotBlank() && !appRepository.iconPackManager.isPackInstalled(pack)) {
@@ -150,13 +254,116 @@ private fun KumkumLauncherApp(
         }
     }
 
-    val appsByKey = remember(allApps) {
-        allApps.associateBy { it.componentKey }
-    }
+    val appsByKey = remember(allApps) { allApps.associateBy { it.componentKey } }
 
     fun persistLayout(next: LauncherLayoutState) {
         layoutState = next
         scope.launch { preferencesStore.saveLayout(next) }
+    }
+
+    fun deleteWidgetIdSafely(appWidgetId: Int) {
+        if (appWidgetId >= 0) {
+            try {
+                appWidgetHost.deleteAppWidgetId(appWidgetId)
+            } catch (_: Exception) {
+                // Safe guard
+            }
+        }
+    }
+
+    fun placeBoundWidget(pending: PendingWidgetBind) {
+        val placed = PlacedWidget(
+            id = UUID.randomUUID().toString(),
+            kind = WidgetKind.APP_WIDGET,
+            appWidgetId = pending.appWidgetId,
+            providerComponent = pending.providerInfo.provider.flattenToShortString(),
+            pageIndex = pending.targetPageIndex,
+            colSpan = pending.colSpan,
+            rowSpan = pending.rowSpan
+        )
+        persistLayout(HomeLayoutManager.addWidget(layoutState, placed))
+        Toast.makeText(context, context.getString(R.string.widget_added), Toast.LENGTH_SHORT).show()
+    }
+
+    val configureWidgetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pending = pendingWidgetBind
+        pendingWidgetBind = null
+        if (pending != null) {
+            if (result.resultCode == Activity.RESULT_OK) {
+                placeBoundWidget(pending)
+            } else {
+                deleteWidgetIdSafely(pending.appWidgetId)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.widget_config_cancelled),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun proceedToConfigureOrPlace(pending: PendingWidgetBind) {
+        val configComponent = pending.providerInfo.configure
+        if (configComponent != null) {
+            val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                component = configComponent
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pending.appWidgetId)
+            }
+            try {
+                pendingWidgetBind = pending
+                configureWidgetLauncher.launch(intent)
+            } catch (_: Exception) {
+                placeBoundWidget(pending)
+            }
+        } else {
+            placeBoundWidget(pending)
+        }
+    }
+
+    val bindWidgetLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pending = pendingWidgetBind
+        pendingWidgetBind = null
+        if (pending != null) {
+            if (result.resultCode == Activity.RESULT_OK) {
+                proceedToConfigureOrPlace(pending)
+            } else {
+                deleteWidgetIdSafely(pending.appWidgetId)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.widget_bind_denied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    // Notification permission launcher (Android 13+, asked politely only once)
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        val callback = pendingNotifCallback
+        pendingNotifCallback = null
+        callback?.invoke()
+    }
+
+    fun requestNotificationOnceIfNeeded(onProceed: () -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            onProceed()
+            return
+        }
+        val alreadyGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (alreadyGranted || prefs.askedNotificationPermission) {
+            onProceed()
+        } else {
+            pendingNotifCallback = onProceed
+        }
     }
 
     suspend fun refreshApps() {
@@ -164,7 +371,6 @@ private fun KumkumLauncherApp(
         val loadedDockCandidates = appRepository.loadDockCandidates()
         val savedPrefs = preferencesStore.preferencesFlow.first()
 
-        // Silently clean up an uninstalled pack on startup
         if (savedPrefs.selectedIconPack.isNotBlank() &&
             !appRepository.iconPackManager.isPackInstalled(savedPrefs.selectedIconPack)
         ) {
@@ -183,6 +389,8 @@ private fun KumkumLauncherApp(
         if (savedPrefs.layout == null) {
             preferencesStore.saveLayout(reconciled)
         }
+        // Keep one-shot AlarmManager reminders in sync on startup
+        ReminderScheduler.syncAllAlarms(context, savedPrefs.importantDays)
         isLoadingApps = false
     }
 
@@ -190,7 +398,7 @@ private fun KumkumLauncherApp(
         refreshApps()
     }
 
-    // Re-check default home status whenever Kumkum Home returns to foreground
+    // Re-check default home status on resume
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -210,7 +418,7 @@ private fun KumkumLauncherApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Update app list and invalidate cached icons when packages or icon packs change
+    // Listen to package add/remove/update for app grid & icon packs
     DisposableEffect(context, appRepository) {
         val packageReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -244,7 +452,7 @@ private fun KumkumLauncherApp(
         }
     }
 
-    // Modern zero-permission Android Photo Picker (falls back transparently on API 26-32)
+    // Zero-permission Android Photo Picker for single-icon gallery choice
     val galleryPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -280,15 +488,17 @@ private fun KumkumLauncherApp(
     val drawerProgress = remember { Animatable(0f) }
     var searchQuery by remember { mutableStateOf("") }
 
-    // Home button press closes overlays, edit mode, and drawer smoothly
+    // Home button closes overlays, edit mode, and drawer smoothly
     LaunchedEffect(homePressCounter) {
         if (homePressCounter > 0) {
             focusManager.clearFocus()
             searchQuery = ""
             menuApp = null
             pickerApp = null
-            showCustomise = false
+            settingsTab = null
             showEditPages = false
+            showWidgetPicker = false
+            showAddTodoDialog = false
             isEditing = false
             if (drawerProgress.value > 0f) {
                 drawerProgress.animateTo(0f, DrawerSpringSpec)
@@ -323,7 +533,52 @@ private fun KumkumLauncherApp(
         }
     }
 
-    val hasAnyOverlay = menuApp != null || pickerApp != null || showCustomise || showEditPages
+    val onToggleTodo: (String) -> Unit = { taskId ->
+        scope.launch {
+            val updated = TodoLogic.toggleTask(prefs.todoTasks, taskId, System.currentTimeMillis())
+            preferencesStore.saveTodos(updated)
+        }
+    }
+
+    val onDeleteTodo: (String) -> Unit = { taskId ->
+        scope.launch {
+            val updated = TodoLogic.deleteTask(prefs.todoTasks, taskId)
+            preferencesStore.saveTodos(updated)
+        }
+    }
+
+    val onAddTodo: (String) -> Unit = { text ->
+        showAddTodoDialog = false
+        scope.launch {
+            val updated = TodoLogic.addTask(prefs.todoTasks, text, System.currentTimeMillis())
+            preferencesStore.saveTodos(updated)
+        }
+    }
+
+    val onSaveImportantDay: (ImportantDay) -> Unit = { day ->
+        scope.launch {
+            val exists = prefs.importantDays.any { it.id == day.id }
+            val updated = if (exists) {
+                prefs.importantDays.map { if (it.id == day.id) day else it }
+            } else {
+                prefs.importantDays + day
+            }
+            preferencesStore.saveImportantDays(updated)
+            ReminderScheduler.scheduleForDay(context, day)
+        }
+    }
+
+    val onDeleteImportantDay: (ImportantDay) -> Unit = { day ->
+        scope.launch {
+            val updated = prefs.importantDays.filterNot { it.id == day.id }
+            preferencesStore.saveImportantDays(updated)
+            ReminderScheduler.cancelForDay(context, day.id)
+        }
+    }
+
+    val showNotifRationale = pendingNotifCallback != null && !prefs.askedNotificationPermission
+    val hasAnyOverlay = menuApp != null || pickerApp != null || settingsTab != null ||
+        showEditPages || showWidgetPicker || showAddTodoDialog || showNotifRationale
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Shared battery-friendly pink sky + static stars + lifecycle-aware shooting stars
@@ -356,12 +611,18 @@ private fun KumkumLauncherApp(
                     onSetupCompleted = { showHomeAfterSetup = true }
                 )
             } else {
-                // Prioritised Back handling: overlays -> edit mode -> drawer -> stay safely on home
                 BackHandler(enabled = hasAnyOverlay) {
                     when {
+                        showNotifRationale -> {
+                            val cb = pendingNotifCallback
+                            pendingNotifCallback = null
+                            cb?.invoke()
+                        }
+                        showAddTodoDialog -> showAddTodoDialog = false
                         pickerApp != null -> pickerApp = null
                         menuApp != null -> menuApp = null
-                        showCustomise -> showCustomise = false
+                        showWidgetPicker -> showWidgetPicker = false
+                        settingsTab != null -> settingsTab = null
                         showEditPages -> showEditPages = false
                     }
                 }
@@ -437,11 +698,16 @@ private fun KumkumLauncherApp(
                             }
                     ) {
                         HomeScreen(
+                            nowMillis = nowMillis,
+                            activeReminders = activeReminders,
                             layout = layoutState,
                             appsByKey = appsByKey,
                             appRepository = appRepository,
+                            appWidgetHost = appWidgetHost,
+                            appWidgetManager = appWidgetManager,
                             activePackPackage = prefs.selectedIconPack,
                             customIcons = prefs.customIcons,
+                            todos = prefs.todoTasks,
                             iconVersion = iconVersion,
                             isEditing = isEditing,
                             onEnterEditMode = {
@@ -450,7 +716,9 @@ private fun KumkumLauncherApp(
                                 }
                             },
                             onExitEditMode = { isEditing = false },
-                            onOpenCustomise = { showCustomise = true },
+                            onOpenAddWidget = { showWidgetPicker = true },
+                            onOpenCustomise = { settingsTab = SettingsTab.ICON_PACKS },
+                            onOpenImportantDays = { settingsTab = SettingsTab.IMPORTANT_DAYS },
                             onOpenWallpaperPicker = {
                                 val opened = LauncherHelper.openWallpaperPicker(
                                     context,
@@ -470,8 +738,7 @@ private fun KumkumLauncherApp(
                                 if (!isEditing) menuApp = app
                             },
                             onRemoveFromHome = { key ->
-                                val next = HomeLayoutManager.removeFromHome(layoutState, key)
-                                persistLayout(next)
+                                persistLayout(HomeLayoutManager.removeFromHome(layoutState, key))
                                 Toast.makeText(
                                     context,
                                     context.getString(R.string.toast_removed_from_home),
@@ -479,26 +746,46 @@ private fun KumkumLauncherApp(
                                 ).show()
                             },
                             onMoveIconToGridSlot = { draggedKey, targetPage, targetSlot, pageSize ->
-                                val next = HomeLayoutManager.moveIconToGridSlot(
-                                    state = layoutState,
-                                    draggedKey = draggedKey,
-                                    targetPageIndex = targetPage,
-                                    targetSlotIndex = targetSlot,
-                                    pageSize = pageSize
+                                persistLayout(
+                                    HomeLayoutManager.moveIconToGridSlot(
+                                        state = layoutState,
+                                        draggedKey = draggedKey,
+                                        targetPageIndex = targetPage,
+                                        targetSlotIndex = targetSlot,
+                                        pageSize = pageSize
+                                    )
                                 )
-                                persistLayout(next)
                             },
                             onDropIconOntoDockSlot = { draggedKey, targetSlot ->
-                                val next = HomeLayoutManager.dropIconOntoDockSlot(
-                                    state = layoutState,
-                                    draggedKey = draggedKey,
-                                    targetDockSlot = targetSlot
+                                persistLayout(
+                                    HomeLayoutManager.dropIconOntoDockSlot(
+                                        state = layoutState,
+                                        draggedKey = draggedKey,
+                                        targetDockSlot = targetSlot
+                                    )
                                 )
-                                persistLayout(next)
                             },
-                            onPageSizeChanged = { newSize ->
-                                gridPageSize = newSize
-                            }
+                            onToggleTodo = onToggleTodo,
+                            onDeleteTodo = onDeleteTodo,
+                            onOpenAddTodo = { showAddTodoDialog = true },
+                            onRemoveWidget = { widget ->
+                                if (widget.kind == WidgetKind.APP_WIDGET) {
+                                    deleteWidgetIdSafely(widget.appWidgetId)
+                                }
+                                persistLayout(HomeLayoutManager.removeWidget(layoutState, widget.id))
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.widget_removed),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            onResizeWidget = { widgetId, newCol, newRow ->
+                                persistLayout(
+                                    HomeLayoutManager.resizeWidget(layoutState, widgetId, newCol, newRow)
+                                )
+                            },
+                            onPageSizeChanged = { newSize -> gridPageSize = newSize },
+                            onCurrentPageChanged = { pageIdx -> currentHomePageIndex = pageIdx }
                         )
                     }
 
@@ -512,7 +799,7 @@ private fun KumkumLauncherApp(
                         )
                     }
 
-                    // App Drawer sliding up with spring (~300ms)
+                    // App Drawer
                     if (drawerProgress.value > 0.001f) {
                         val drawerDragVelocity = remember { floatArrayOf(0f) }
                         Box(
@@ -550,7 +837,83 @@ private fun KumkumLauncherApp(
                         }
                     }
 
-                    // Pink glass icon context menu (shooting stars remain visible behind)
+                    // Widget Picker overlay
+                    AnimatedVisibility(
+                        visible = showWidgetPicker,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(140))
+                    ) {
+                        WidgetPickerOverlay(
+                            appWidgetManager = appWidgetManager,
+                            onPickBuiltInTodo = { kind ->
+                                showWidgetPicker = false
+                                val colSpan = if (kind == WidgetKind.TODO_WIDE) 4 else 2
+                                val placed = PlacedWidget(
+                                    id = UUID.randomUUID().toString(),
+                                    kind = kind,
+                                    pageIndex = currentHomePageIndex,
+                                    colSpan = colSpan,
+                                    rowSpan = 2
+                                )
+                                persistLayout(HomeLayoutManager.addWidget(layoutState, placed))
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.widget_added),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            onPickAndroidWidget = { providerInfo, colSpan, rowSpan ->
+                                showWidgetPicker = false
+                                val widgetId = try {
+                                    appWidgetHost.allocateAppWidgetId()
+                                } catch (_: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.widget_bind_denied),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@WidgetPickerOverlay
+                                }
+                                val pending = PendingWidgetBind(
+                                    appWidgetId = widgetId,
+                                    providerInfo = providerInfo,
+                                    colSpan = colSpan,
+                                    rowSpan = rowSpan,
+                                    targetPageIndex = currentHomePageIndex
+                                )
+                                val allowed = try {
+                                    appWidgetManager.bindAppWidgetIdIfAllowed(
+                                        widgetId,
+                                        providerInfo.provider
+                                    )
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (allowed) {
+                                    proceedToConfigureOrPlace(pending)
+                                } else {
+                                    val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
+                                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, providerInfo.provider)
+                                    }
+                                    try {
+                                        pendingWidgetBind = pending
+                                        bindWidgetLauncher.launch(bindIntent)
+                                    } catch (_: Exception) {
+                                        deleteWidgetIdSafely(widgetId)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.widget_bind_denied),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            },
+                            onDismiss = { showWidgetPicker = false }
+                        )
+                    }
+
+                    // Icon context menu
                     AnimatedVisibility(
                         visible = menuApp != null,
                         enter = fadeIn(tween(170)),
@@ -623,7 +986,7 @@ private fun KumkumLauncherApp(
                         )
                     }
 
-                    // Single icon picker overlay (pack icons + gallery + reset)
+                    // Single icon picker
                     AnimatedVisibility(
                         visible = pickerApp != null,
                         enter = fadeIn(tween(180)),
@@ -668,15 +1031,20 @@ private fun KumkumLauncherApp(
                         )
                     }
 
-                    // Customise overlay (icon pack settings)
+                    // Settings / Customise hub (Icon Packs | To Do | Important Days)
                     AnimatedVisibility(
-                        visible = showCustomise,
+                        visible = settingsTab != null,
                         enter = fadeIn(tween(180)),
                         exit = fadeOut(tween(140))
                     ) {
+                        val initial = settingsTab ?: return@AnimatedVisibility
                         CustomiseOverlay(
+                            initialTab = initial,
                             iconPackManager = appRepository.iconPackManager,
                             selectedPackPackage = prefs.selectedIconPack,
+                            todos = prefs.todoTasks,
+                            importantDays = prefs.importantDays,
+                            nowMillis = nowMillis,
                             onSelectPack = { packPkg ->
                                 scope.launch {
                                     preferencesStore.setSelectedIconPack(packPkg)
@@ -694,11 +1062,17 @@ private fun KumkumLauncherApp(
                                     ).show()
                                 }
                             },
-                            onDismiss = { showCustomise = false }
+                            onOpenAddTodo = { showAddTodoDialog = true },
+                            onToggleTodo = onToggleTodo,
+                            onDeleteTodo = onDeleteTodo,
+                            onSaveImportantDay = onSaveImportantDay,
+                            onDeleteImportantDay = onDeleteImportantDay,
+                            onRequestNotificationPermission = ::requestNotificationOnceIfNeeded,
+                            onDismiss = { settingsTab = null }
                         )
                     }
 
-                    // Edit Pages overlay (page thumbnails with show/hide toggles)
+                    // Edit Pages overlay
                     AnimatedVisibility(
                         visible = showEditPages,
                         enter = fadeIn(tween(180)),
@@ -720,6 +1094,55 @@ private fun KumkumLauncherApp(
                             },
                             onDismiss = { showEditPages = false }
                         )
+                    }
+
+                    // Add To Do dialog (above both home widgets and Settings > To Do)
+                    AnimatedVisibility(
+                        visible = showAddTodoDialog,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(120))
+                    ) {
+                        AddTodoDialogOverlay(
+                            onAdd = onAddTodo,
+                            onDismiss = { showAddTodoDialog = false }
+                        )
+                    }
+
+                    // Polite one-time notification rationale card (Android 13+)
+                    AnimatedVisibility(
+                        visible = showNotifRationale,
+                        enter = fadeIn(tween(160)),
+                        exit = fadeOut(tween(120))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0x662B0B1B)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            NotificationRationaleOverlay(
+                                onAllow = {
+                                    scope.launch {
+                                        preferencesStore.markNotificationPermissionAsked()
+                                    }
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        val cb = pendingNotifCallback
+                                        pendingNotifCallback = null
+                                        cb?.invoke()
+                                    }
+                                },
+                                onLater = {
+                                    scope.launch {
+                                        preferencesStore.markNotificationPermissionAsked()
+                                    }
+                                    val cb = pendingNotifCallback
+                                    pendingNotifCallback = null
+                                    cb?.invoke()
+                                }
+                            )
+                        }
                     }
                 }
             }

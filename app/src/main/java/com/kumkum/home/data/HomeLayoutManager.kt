@@ -68,11 +68,16 @@ object HomeLayoutManager {
             normalizedHidden.remove(0)
         }
 
+        val normalizedWidgets = saved.widgets.map { w ->
+            w.copy(pageIndex = w.pageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0)))
+        }
+
         return LauncherLayoutState(
             dockKeys = dockKeys,
             pages = pages,
             hiddenPageIndices = normalizedHidden,
-            removedKeys = removedKeys
+            removedKeys = removedKeys,
+            widgets = normalizedWidgets
         )
     }
 
@@ -246,5 +251,46 @@ object HomeLayoutManager {
     fun visiblePageIndices(state: LauncherLayoutState): List<Int> {
         val visible = state.pages.indices.filter { it !in state.hiddenPageIndices }
         return visible.ifEmpty { listOf(0) }
+    }
+
+    fun addWidget(state: LauncherLayoutState, widget: com.kumkum.home.model.PlacedWidget): LauncherLayoutState {
+        val mutablePages = state.pages.map { it.toMutableList() }.toMutableList()
+        while (mutablePages.size <= widget.pageIndex) {
+            mutablePages.add(mutableListOf())
+        }
+        return state.copy(
+            pages = mutablePages,
+            widgets = state.widgets + widget
+        )
+    }
+
+    fun removeWidget(state: LauncherLayoutState, widgetId: String): LauncherLayoutState {
+        return state.copy(widgets = state.widgets.filterNot { it.id == widgetId })
+    }
+
+    fun resizeWidget(
+        state: LauncherLayoutState,
+        widgetId: String,
+        colSpan: Int,
+        rowSpan: Int
+    ): LauncherLayoutState {
+        val updated = state.widgets.map { w ->
+            if (w.id == widgetId) {
+                val safeCol = colSpan.coerceIn(1, 4)
+                val safeRow = rowSpan.coerceIn(1, 4)
+                val updatedKind = when (w.kind) {
+                    com.kumkum.home.model.WidgetKind.TODO_SMALL,
+                    com.kumkum.home.model.WidgetKind.TODO_WIDE -> {
+                        if (safeCol >= 3) com.kumkum.home.model.WidgetKind.TODO_WIDE
+                        else com.kumkum.home.model.WidgetKind.TODO_SMALL
+                    }
+                    com.kumkum.home.model.WidgetKind.APP_WIDGET -> w.kind
+                }
+                w.copy(kind = updatedKind, colSpan = safeCol, rowSpan = safeRow)
+            } else {
+                w
+            }
+        }
+        return state.copy(widgets = updated)
     }
 }

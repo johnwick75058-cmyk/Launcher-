@@ -1,9 +1,5 @@
 package com.kumkum.home.ui.components
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -20,12 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -38,10 +30,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kumkum.home.R
 import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.util.ClockFormatter
@@ -53,49 +41,14 @@ private const val DIGIT_ROLL_DURATION_MS = 250
 /**
  * Large thin top clock with per-digit 250ms rolling animation on minute changes,
  * English (India) date/day line, and time-of-day greeting for Kumkum.
- * Updated purely via Android's ACTION_TIME_TICK system broadcast (no polling or wake locks).
  */
 @Composable
-fun RollingClockHeader(modifier: Modifier = Modifier) {
+fun RollingClockHeader(
+    nowMillis: Long,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-
-    DisposableEffect(context, lifecycleOwner) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context?, intent: Intent?) {
-                nowMillis = System.currentTimeMillis()
-            }
-        }
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_TIME_TICK)
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
-        }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_START) {
-                nowMillis = System.currentTimeMillis()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            try {
-                context.unregisterReceiver(receiver)
-            } catch (_: IllegalArgumentException) {
-                // Receiver already unregistered
-            }
-        }
-    }
-
     val calendar = remember(nowMillis) {
         Calendar.getInstance().apply { timeInMillis = nowMillis }
     }
@@ -124,12 +77,12 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
         )
     }
 
-    val clockStyle = remember(softShadow) {
+    val clockStyle = remember(softShadow, compact) {
         TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Thin,
-            fontSize = 78.sp,
-            lineHeight = 82.sp,
+            fontSize = if (compact) 54.sp else 76.sp,
+            lineHeight = if (compact) 58.sp else 80.sp,
             letterSpacing = (-1.5).sp,
             fontFeatureSettings = "tnum",
             color = KumkumColors.TextPrimary,
@@ -141,18 +94,20 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = stringResource(greetingRes),
-            style = TextStyle(
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
-                letterSpacing = 0.2.sp,
-                color = KumkumColors.TextSecondary,
-                shadow = softShadow
+        if (!compact) {
+            Text(
+                text = stringResource(greetingRes),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    letterSpacing = 0.2.sp,
+                    color = KumkumColors.TextSecondary,
+                    shadow = softShadow
+                )
             )
-        )
-        Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+        }
         Row(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
@@ -160,10 +115,7 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
             digitSlots.forEach { slot ->
                 key(slot.key) {
                     if (slot.key == "sep") {
-                        Text(
-                            text = slot.char.toString(),
-                            style = clockStyle
-                        )
+                        Text(text = slot.char.toString(), style = clockStyle)
                     } else {
                         AnimatedContent(
                             targetState = slot.char,
@@ -187,10 +139,7 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
                             label = "clockDigit_${slot.key}",
                             modifier = Modifier.clipToBounds()
                         ) { targetDigit ->
-                            Text(
-                                text = targetDigit.toString(),
-                                style = clockStyle
-                            )
+                            Text(text = targetDigit.toString(), style = clockStyle)
                         }
                     }
                 }
@@ -198,11 +147,15 @@ fun RollingClockHeader(modifier: Modifier = Modifier) {
         }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = formattedDate,
+            text = if (compact) {
+                "${stringResource(greetingRes)}  •  $formattedDate"
+            } else {
+                formattedDate
+            },
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Normal,
-                fontSize = 16.sp,
+                fontSize = if (compact) 13.sp else 16.sp,
                 color = KumkumColors.TextSecondary,
                 shadow = softShadow
             )

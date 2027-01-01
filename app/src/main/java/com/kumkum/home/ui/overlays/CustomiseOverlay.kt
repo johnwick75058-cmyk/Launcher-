@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,39 +40,65 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kumkum.home.R
 import com.kumkum.home.data.IconPackManager
 import com.kumkum.home.model.IconPackInfo
+import com.kumkum.home.model.ImportantDay
+import com.kumkum.home.model.TodoItem
 import com.kumkum.home.ui.components.CheckVectorIcon
 import com.kumkum.home.ui.components.CloseVectorIcon
 import com.kumkum.home.ui.components.GlassContainer
 import com.kumkum.home.ui.components.PaletteVectorIcon
+import com.kumkum.home.ui.components.PlusVectorIcon
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
+import com.kumkum.home.ui.theme.concentricRadius
+import com.kumkum.home.ui.widgets.TodoTaskRow
+
+enum class SettingsTab {
+    ICON_PACKS,
+    TODO,
+    IMPORTANT_DAYS
+}
 
 /**
- * Customise settings overlay showing installed ADW/Nova icon packs plus Default icons.
- * Shooting stars keep shining behind the pink frosted glass sheet.
+ * Unified concentric pink glass Settings hub (opened from Customise or tapping the
+ * Important Day reminder banner): Icon Packs, To Do, and Important Days.
  */
 @Composable
 fun CustomiseOverlay(
+    initialTab: SettingsTab,
     iconPackManager: IconPackManager,
     selectedPackPackage: String,
+    todos: List<TodoItem>,
+    importantDays: List<ImportantDay>,
+    nowMillis: Long,
     onSelectPack: (String) -> Unit,
+    onOpenAddTodo: () -> Unit,
+    onToggleTodo: (String) -> Unit,
+    onDeleteTodo: (String) -> Unit,
+    onSaveImportantDay: (ImportantDay) -> Unit,
+    onDeleteImportantDay: (ImportantDay) -> Unit,
+    onRequestNotificationPermission: (onProceed: () -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
     var packs by remember { mutableStateOf<List<IconPackInfo>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    var isLoadingPacks by remember { mutableStateOf(true) }
     val packCounts = remember { mutableStateMapOf<String, Int>() }
 
-    LaunchedEffect(Unit) {
-        val discovered = iconPackManager.discoverIconPacks()
-        packs = discovered
-        isLoading = false
-        discovered.forEach { pack ->
-            packCounts[pack.packageName] = iconPackManager.getPackIconCount(pack.packageName)
+    LaunchedEffect(activeTab) {
+        if (activeTab == SettingsTab.ICON_PACKS && isLoadingPacks) {
+            val discovered = iconPackManager.discoverIconPacks()
+            packs = discovered
+            isLoadingPacks = false
+            discovered.forEach { pack ->
+                packCounts[pack.packageName] = iconPackManager.getPackIconCount(pack.packageName)
+            }
         }
     }
 
@@ -85,7 +113,8 @@ fun CustomiseOverlay(
             )
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 20.dp),
+            .imePadding()
+            .padding(horizontal = 16.dp, vertical = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         GlassContainer(
@@ -101,6 +130,7 @@ fun CustomiseOverlay(
             backdropGlowColor = Color(0x36FFD4E7),
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight(0.84f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -109,33 +139,24 @@ fun CustomiseOverlay(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .padding(ConcentricMetrics.SheetPadding)
             ) {
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.customise_title),
-                            style = TextStyle(
-                                fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 21.sp,
-                                color = KumkumColors.TextPrimary
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.customise_subtitle),
-                            style = TextStyle(
-                                fontFamily = FontFamily.SansSerif,
-                                fontSize = 13.sp,
-                                color = KumkumColors.TextSecondary.copy(alpha = 0.85f)
-                            )
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 21.sp,
+                            color = KumkumColors.TextPrimary
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
                     val closeCd = stringResource(R.string.cd_close)
                     val closeShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                     Box(
@@ -152,62 +173,231 @@ fun CustomiseOverlay(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Concentric 3-tab switcher
+                val tabTrackShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
+                val tabPillShape = RoundedCornerShape(
+                    concentricRadius(ConcentricMetrics.SheetInnerRadius, 4.dp, 1.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(tabTrackShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, Color.White.copy(alpha = 0.20f), tabTrackShape)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SettingsSegmentPill(
+                        label = stringResource(R.string.settings_tab_icons),
+                        selected = activeTab == SettingsTab.ICON_PACKS,
+                        shape = tabPillShape,
+                        onClick = { activeTab = SettingsTab.ICON_PACKS },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SettingsSegmentPill(
+                        label = stringResource(R.string.settings_tab_todo),
+                        selected = activeTab == SettingsTab.TODO,
+                        shape = tabPillShape,
+                        onClick = { activeTab = SettingsTab.TODO },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SettingsSegmentPill(
+                        label = stringResource(R.string.settings_tab_days),
+                        selected = activeTab == SettingsTab.IMPORTANT_DAYS,
+                        shape = tabPillShape,
+                        onClick = { activeTab = SettingsTab.IMPORTANT_DAYS },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    item(key = "default") {
-                        IconPackOptionRow(
-                            title = stringResource(R.string.customise_default_icons),
-                            subtitle = stringResource(R.string.customise_default_icons_desc),
-                            selected = selectedPackPackage.isBlank(),
-                            onClick = { onSelectPack("") }
+                when (activeTab) {
+                    SettingsTab.ICON_PACKS -> {
+                        Text(
+                            text = stringResource(R.string.customise_subtitle),
+                            style = TextStyle(
+                                fontFamily = FontFamily.SansSerif,
+                                fontSize = 12.sp,
+                                color = KumkumColors.TextSecondary.copy(alpha = 0.85f)
+                            )
                         )
-                    }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            item(key = "default") {
+                                IconPackOptionRow(
+                                    title = stringResource(R.string.customise_default_icons),
+                                    subtitle = stringResource(R.string.customise_default_icons_desc),
+                                    selected = selectedPackPackage.isBlank(),
+                                    onClick = { onSelectPack("") }
+                                )
+                            }
 
-                    items(items = packs, key = { it.packageName }) { pack ->
-                        val count = packCounts[pack.packageName]
-                        val subtitle = if (count != null && count > 0) {
-                            stringResource(R.string.customise_pack_count, count)
-                        } else {
-                            pack.packageName
+                            items(items = packs, key = { it.packageName }) { pack ->
+                                val count = packCounts[pack.packageName]
+                                val subtitle = if (count != null && count > 0) {
+                                    stringResource(R.string.customise_pack_count, count)
+                                } else {
+                                    pack.packageName
+                                }
+                                IconPackOptionRow(
+                                    title = pack.label,
+                                    subtitle = subtitle,
+                                    selected = selectedPackPackage == pack.packageName,
+                                    onClick = { onSelectPack(pack.packageName) }
+                                )
+                            }
+
+                            if (!isLoadingPacks && packs.isEmpty()) {
+                                item(key = "empty") {
+                                    val hintShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(hintShape)
+                                            .background(Color.White.copy(alpha = 0.10f))
+                                            .border(1.dp, Color.White.copy(alpha = 0.18f), hintShape)
+                                            .padding(14.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.customise_no_packs),
+                                            style = TextStyle(
+                                                fontFamily = FontFamily.SansSerif,
+                                                fontSize = 13.sp,
+                                                lineHeight = 19.sp,
+                                                color = KumkumColors.TextSecondary
+                                            )
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        IconPackOptionRow(
-                            title = pack.label,
-                            subtitle = subtitle,
-                            selected = selectedPackPackage == pack.packageName,
-                            onClick = { onSelectPack(pack.packageName) }
-                        )
                     }
 
-                    if (!isLoading && packs.isEmpty()) {
-                        item(key = "empty") {
-                            val hintShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
-                            Box(
+                    SettingsTab.TODO -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.todo_title),
+                                style = TextStyle(
+                                    fontFamily = FontFamily.SansSerif,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
+                                    color = Color.White
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            val btnShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(hintShape)
-                                    .background(Color.White.copy(alpha = 0.10f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.18f), hintShape)
-                                    .padding(14.dp)
+                                    .height(36.dp)
+                                    .clip(btnShape)
+                                    .background(Color.White)
+                                    .clickable(onClick = onOpenAddTodo)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                PlusVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = stringResource(R.string.customise_no_packs),
+                                    text = stringResource(R.string.todo_add_button),
                                     style = TextStyle(
                                         fontFamily = FontFamily.SansSerif,
-                                        fontSize = 13.sp,
-                                        lineHeight = 19.sp,
-                                        color = KumkumColors.TextSecondary
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        color = KumkumColors.ButtonPrimaryText
                                     )
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        if (todos.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.todo_empty),
+                                    textAlign = TextAlign.Center,
+                                    style = TextStyle(
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontSize = 14.sp,
+                                        color = KumkumColors.TextSecondary
+                                    )
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(items = todos, key = { it.id }) { task ->
+                                    TodoTaskRow(
+                                        task = task,
+                                        compact = false,
+                                        interactive = true,
+                                        onToggle = { onToggleTodo(task.id) },
+                                        onDelete = { onDeleteTodo(task.id) },
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsTab.IMPORTANT_DAYS -> {
+                        ImportantDaysTabContent(
+                            days = importantDays,
+                            nowMillis = nowMillis,
+                            onSaveDay = onSaveImportantDay,
+                            onDeleteDay = onDeleteImportantDay,
+                            onRequestNotificationPermission = onRequestNotificationPermission
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSegmentPill(
+    label: String,
+    selected: Boolean,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(shape)
+            .background(if (selected) Color.White else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 12.sp,
+                color = if (selected) KumkumColors.ButtonPrimaryText else Color.White.copy(alpha = 0.88f)
+            )
+        )
     }
 }
 

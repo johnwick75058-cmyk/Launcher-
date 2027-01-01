@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Zero permissions: no internet, no wake locks, no tracking, no background services. -->
+    <!-- Optional notification permission (Android 13+, asked politely once for Important Days only). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reschedules one-shot AlarmManager reminders after device reboot. Zero background services. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Package visibility for Android 11+ (API 30+) to enumerate launchable apps and dock targets. -->
+    <!-- Package visibility for Android 11+ (API 30+) to enumerate launchable apps, widgets, and icon packs. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -32,6 +35,9 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.SET_WALLPAPER" />
+        </intent>
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
         <!-- Standard Android icon pack intents (ADW / Nova / Apex / Go / Atom) -->
         <intent>
@@ -102,6 +108,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".reminders.ReminderBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

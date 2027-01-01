@@ -55,5 +55,6 @@ data class LauncherLayoutState(
     val dockKeys: List<String> = emptyList(),
     val pages: List<List<String>> = listOf(emptyList()),
     val hiddenPageIndices: Set<Int> = emptySet(),
-    val removedKeys: Set<String> = emptySet()
+    val removedKeys: Set<String> = emptySet(),
+    val widgets: List<PlacedWidget> = emptyList()
 )

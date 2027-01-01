@@ -35,6 +35,11 @@ class ConcentricShapeTest {
         assertEquals(17.dp, ConcentricMetrics.SheetInnerRadius)
         assertEquals(10.dp, ConcentricMetrics.SheetInnerBadgeRadius)
 
+        // Version 3 widgets & reminder banner
+        assertEquals(15.dp, ConcentricMetrics.WidgetInnerRadius)
+        assertEquals(13.dp, ConcentricMetrics.TodoRowRadius)
+        assertEquals(13.dp, ConcentricMetrics.ReminderInnerRadius)
+
         val tileRadius = iconCornerRadius(60.dp)
         assertEquals(13.2f, tileRadius.value, 0.01f)
     }

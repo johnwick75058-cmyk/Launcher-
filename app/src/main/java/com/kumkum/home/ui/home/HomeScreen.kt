@@ -1,5 +1,7 @@
 package com.kumkum.home.ui.home
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,19 +66,23 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kumkum.home.R
+import com.kumkum.home.data.ActiveReminder
 import com.kumkum.home.data.AppRepository
 import com.kumkum.home.data.HomeLayoutManager
+import com.kumkum.home.data.WidgetGridMath
 import com.kumkum.home.model.AppEntry
 import com.kumkum.home.model.CustomIconSpec
 import com.kumkum.home.model.LauncherLayoutState
+import com.kumkum.home.model.PlacedWidget
+import com.kumkum.home.model.TodoItem
 import com.kumkum.home.ui.components.AppIconItem
 import com.kumkum.home.ui.components.GalleryVectorIcon
 import com.kumkum.home.ui.components.GlassContainer
+import com.kumkum.home.ui.components.ImportantDayBanner
 import com.kumkum.home.ui.components.PagesVectorIcon
 import com.kumkum.home.ui.components.PaletteVectorIcon
 import com.kumkum.home.ui.components.PlusVectorIcon
@@ -85,6 +92,7 @@ import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.ui.theme.concentricRadius
 import com.kumkum.home.ui.theme.iconCornerRadius
+import com.kumkum.home.ui.widgets.HomeWidgetFrame
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -106,22 +114,28 @@ private data class DragPayload(
 )
 
 /**
- * iOS-style home screen with Version 1 clock, paged 4-column grid, sliding page dots,
- * frosted glass dock, and Version 2 edit mode (gentle jiggle, minus badges, pink glass menu,
- * drag-and-drop across pages and into dock slots).
+ * iOS-style home screen keeping Versions 1-2 intact and adding Version 3 widgets
+ * (real AppWidgetHost + built-in To Do widget) and the Important Day pulsing glass banner.
  */
 @Composable
 fun HomeScreen(
+    nowMillis: Long,
+    activeReminders: List<ActiveReminder>,
     layout: LauncherLayoutState,
     appsByKey: Map<String, AppEntry>,
     appRepository: AppRepository,
+    appWidgetHost: AppWidgetHost,
+    appWidgetManager: AppWidgetManager,
     activePackPackage: String,
     customIcons: Map<String, CustomIconSpec>,
+    todos: List<TodoItem>,
     iconVersion: Int,
     isEditing: Boolean,
     onEnterEditMode: () -> Unit,
     onExitEditMode: () -> Unit,
+    onOpenAddWidget: () -> Unit,
     onOpenCustomise: () -> Unit,
+    onOpenImportantDays: () -> Unit,
     onOpenWallpaperPicker: () -> Unit,
     onOpenEditPages: () -> Unit,
     onAppClick: (AppEntry) -> Unit,
@@ -129,14 +143,20 @@ fun HomeScreen(
     onRemoveFromHome: (String) -> Unit,
     onMoveIconToGridSlot: (draggedKey: String, targetPageIndex: Int, targetSlotIndex: Int, pageSize: Int) -> Unit,
     onDropIconOntoDockSlot: (draggedKey: String, targetDockSlot: Int) -> Unit,
+    onToggleTodo: (String) -> Unit,
+    onDeleteTodo: (String) -> Unit,
+    onOpenAddTodo: () -> Unit,
+    onRemoveWidget: (PlacedWidget) -> Unit,
+    onResizeWidget: (widgetId: String, newColSpan: Int, newRowSpan: Int) -> Unit,
     onPageSizeChanged: (Int) -> Unit,
+    onCurrentPageChanged: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val drawerHint = stringResource(R.string.drawer_open_hint)
 
-    // Single lightweight shared oscillator for all jiggling icons; settles smoothly over 200ms
+    // Single lightweight shared oscillator for jiggling icons; settles softly over 200ms
     val jiggle = remember { Animatable(0f) }
     LaunchedEffect(isEditing) {
         if (isEditing) {
@@ -165,11 +185,17 @@ fun HomeScreen(
     var hoveredDockSlot by remember { mutableStateOf<Int?>(null) }
     var lastReorderKey by remember { mutableStateOf<String?>(null) }
     var draggedIconSizeDp by remember { mutableStateOf(58.dp) }
+    val pageWidgetHeightPx = remember { mutableStateMapOf<Int, Float>() }
 
     val pagerState = rememberPagerState(
         initialPage = 0,
         pageCount = { visiblePageIndices.size }
     )
+
+    LaunchedEffect(pagerState.currentPage, visiblePageIndices) {
+        val realIdx = visiblePageIndices.getOrNull(pagerState.currentPage) ?: 0
+        onCurrentPageChanged(realIdx)
+    }
 
     LaunchedEffect(visiblePageIndices.size) {
         val maxPage = (visiblePageIndices.size - 1).coerceAtLeast(0)
@@ -233,37 +259,74 @@ fun HomeScreen(
                 .semantics { contentDescription = drawerHint },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top area: clock header normally, pink glass Edit Mode menu while editing
+            // Top area: Edit Mode menu OR Important Day banner + compact clock OR full clock
+            val headerState = when {
+                isEditing -> 2
+                activeReminders.isNotEmpty() -> 1
+                else -> 0
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(172.dp)
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
-                    targetState = isEditing,
+                    targetState = headerState,
                     transitionSpec = {
-                        fadeIn(tween(200)) togetherWith fadeOut(tween(160))
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
                     },
-                    label = "headerOrEditMenu"
-                ) { editing ->
-                    if (editing) {
-                        EditModeGlassMenu(
-                            onCustomise = onOpenCustomise,
-                            onEditWallpaper = onOpenWallpaperPicker,
-                            onEditPages = onOpenEditPages,
-                            onDone = onExitEditMode
-                        )
-                    } else {
-                        RollingClockHeader(
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    label = "homeTopHeader"
+                ) { mode ->
+                    when (mode) {
+                        2 -> {
+                            EditModeGlassMenu(
+                                onAddWidget = onOpenAddWidget,
+                                onCustomise = onOpenCustomise,
+                                onEditWallpaper = onOpenWallpaperPicker,
+                                onEditPages = onOpenEditPages,
+                                onDone = onExitEditMode
+                            )
+                        }
+
+                        1 -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                ImportantDayBanner(
+                                    activeReminders = activeReminders,
+                                    onClick = onOpenImportantDays
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                RollingClockHeader(
+                                    nowMillis = nowMillis,
+                                    compact = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        else -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(162.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                RollingClockHeader(
+                                    nowMillis = nowMillis,
+                                    compact = false,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Middle dynamic 4-column paged icon grid
+            // Middle dynamic 4-column paged widget + icon area
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
@@ -306,10 +369,11 @@ fun HomeScreen(
                     )
                 )
 
-                fun resolveSlotFromPointer(pointerInRoot: Offset): Int {
+                fun resolveSlotFromPointer(pointerInRoot: Offset, realPageIdx: Int): Int {
+                    val widgetOffsetY = pageWidgetHeightPx[realPageIdx] ?: 0f
                     val relX = (pointerInRoot.x - gridBoundsInRoot.left - gridPaddingPx)
                         .coerceAtLeast(0f)
-                    val relY = (pointerInRoot.y - gridBoundsInRoot.top)
+                    val relY = (pointerInRoot.y - gridBoundsInRoot.top - widgetOffsetY)
                         .coerceAtLeast(0f)
                     val col = (relX / cellWidthPx).toInt().coerceIn(0, GRID_COLUMNS - 1)
                     val row = (relY / cellHeightPx).toInt().coerceIn(0, rowsPerPage - 1)
@@ -339,9 +403,7 @@ fun HomeScreen(
                     if (!drag.fromDock && gridBoundsInRoot.contains(pointerInRoot)) {
                         val currentVisibleIdx = pagerState.currentPage.coerceIn(0, visiblePageIndices.lastIndex)
                         val realPageIdx = visiblePageIndices[currentVisibleIdx]
-                        val slot = resolveSlotFromPointer(pointerInRoot)
-                        // Reorder live within the source page so icons slide aside smoothly (~250ms spring);
-                        // defer cross-page moves until drop so the drag gesture owner never unmounts mid-drag.
+                        val slot = resolveSlotFromPointer(pointerInRoot, realPageIdx)
                         if (realPageIdx == drag.sourcePageIndex) {
                             val marker = "$realPageIdx:$slot"
                             if (lastReorderKey != marker) {
@@ -363,7 +425,7 @@ fun HomeScreen(
                         } else if (gridBoundsInRoot.contains(drag.pointerInRoot)) {
                             val currentVisibleIdx = pagerState.currentPage.coerceIn(0, visiblePageIndices.lastIndex)
                             val realPageIdx = visiblePageIndices[currentVisibleIdx]
-                            val slot = resolveSlotFromPointer(drag.pointerInRoot)
+                            val slot = resolveSlotFromPointer(drag.pointerInRoot, realPageIdx)
                             if (drag.fromDock || realPageIdx != drag.sourcePageIndex) {
                                 onMoveIconToGridSlot(drag.app.componentKey, realPageIdx, slot, pageSize)
                             }
@@ -389,90 +451,160 @@ fun HomeScreen(
                     ) { visibleIdx ->
                         val realPageIdx = visiblePageIndices.getOrNull(visibleIdx) ?: return@HorizontalPager
                         val pageKeys = layout.pages.getOrNull(realPageIdx).orEmpty()
+                        val pageWidgets = layout.widgets.filter { it.pageIndex == realPageIdx }
 
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = horizontalGridPadding)
                         ) {
-                            pageKeys.forEachIndexed { itemIdx, appKey ->
-                                val app = appsByKey[appKey] ?: return@forEachIndexed
-                                key(app.componentKey) {
-                                    val row = itemIdx / GRID_COLUMNS
-                                    val col = itemIdx % GRID_COLUMNS
-                                    val targetOffset = IntOffset(
-                                        x = (col * cellWidthPx).roundToInt(),
-                                        y = (row * cellHeightPx).roundToInt()
-                                    )
-                                    val animatedOffset by animateIntOffsetAsState(
-                                        targetValue = targetOffset,
-                                        animationSpec = SlotSlideSpring,
-                                        label = "iconSlot_${app.componentKey}"
-                                    )
+                            // Placed widgets section snapped cleanly to the 4-column grid
+                            if (pageWidgets.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onGloballyPositioned { coords ->
+                                            pageWidgetHeightPx[realPageIdx] = coords.size.height.toFloat()
+                                        },
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    val widgetRows = remember(pageWidgets) {
+                                        packWidgetsIntoRows(pageWidgets)
+                                    }
+                                    widgetRows.forEach { rowWidgets ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            rowWidgets.forEach { widget ->
+                                                key(widget.id) {
+                                                    val (clampedCol, clampedRow) = WidgetGridMath.clampWidgetSpanToPage(
+                                                        colSpan = widget.colSpan,
+                                                        rowSpan = widget.rowSpan,
+                                                        rowsPerPage = rowsPerPage
+                                                    )
+                                                    val widgetGapTotal = 8.dp * (GRID_COLUMNS - 1)
+                                                    val singleColW = (availableWidth - widgetGapTotal) / GRID_COLUMNS
+                                                    val widgetWidth = singleColW * clampedCol + 8.dp * (clampedCol - 1)
+                                                    val widgetHeight = (cellHeightDp * clampedRow - 10.dp).coerceAtLeast(88.dp)
 
-                                    val direction = if ((realPageIdx + itemIdx) % 2 == 0) 1f else -1f
-                                    var tilePosInRoot by remember { mutableStateOf(Offset.Zero) }
-                                    val isDragged = activeDrag?.app?.componentKey == app.componentKey
-
-                                    Box(
-                                        modifier = Modifier
-                                            .offset { animatedOffset }
-                                            .width(cellWidthDp)
-                                            .height(cellHeightDp)
-                                            .onGloballyPositioned { coords ->
-                                                tilePosInRoot = coords.positionInRoot()
-                                            }
-                                            .then(
-                                                if (isEditing) {
-                                                    Modifier.pointerInput(app.componentKey, isEditing, realPageIdx) {
-                                                        var dragOrigin = Offset.Zero
-                                                        var accumulatedDelta = Offset.Zero
-                                                        detectDragGestures(
-                                                            onDragStart = { startOffset ->
-                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                                dragOrigin = tilePosInRoot + startOffset
-                                                                accumulatedDelta = Offset.Zero
-                                                                activeDrag = DragPayload(
-                                                                    app = app,
-                                                                    fromDock = false,
-                                                                    sourcePageIndex = realPageIdx,
-                                                                    pointerInRoot = dragOrigin
-                                                                )
-                                                                lastReorderKey = null
-                                                            },
-                                                            onDragEnd = { handleDragEnd() },
-                                                            onDragCancel = { handleDragEnd() },
-                                                            onDrag = { change, dragAmount ->
-                                                                change.consume()
-                                                                accumulatedDelta += dragAmount
-                                                                handleDragMove(app.componentKey, dragOrigin + accumulatedDelta)
-                                                            }
-                                                        )
-                                                    }
-                                                } else {
-                                                    Modifier
+                                                    HomeWidgetFrame(
+                                                        widget = widget,
+                                                        appWidgetHost = appWidgetHost,
+                                                        appWidgetManager = appWidgetManager,
+                                                        widthDp = widgetWidth,
+                                                        heightDp = widgetHeight,
+                                                        cellWidthPx = cellWidthPx,
+                                                        cellHeightPx = cellHeightPx,
+                                                        maxRows = rowsPerPage,
+                                                        isEditing = isEditing,
+                                                        todos = todos,
+                                                        onToggleTodo = onToggleTodo,
+                                                        onDeleteTodo = onDeleteTodo,
+                                                        onOpenAddTodo = onOpenAddTodo,
+                                                        onRemoveWidget = { onRemoveWidget(widget) },
+                                                        onResizeWidget = { newCol, newRow ->
+                                                            onResizeWidget(widget.id, newCol, newRow)
+                                                        }
+                                                    )
                                                 }
-                                            ),
-                                        contentAlignment = Alignment.TopCenter
-                                    ) {
-                                        AppIconItem(
-                                            app = app,
-                                            appRepository = appRepository,
-                                            activePackPackage = activePackPackage,
-                                            customOverride = customIcons[app.componentKey],
-                                            iconVersion = iconVersion,
-                                            iconSize = iconSize,
-                                            showLabel = true,
-                                            onClick = onAppClick,
-                                            onLongClick = onAppLongClick,
-                                            isEditing = isEditing,
-                                            jiggleDegrees = {
-                                                if (isDragged) 0f else jiggle.value * JIGGLE_MAX_DEGREES * direction
-                                            },
-                                            showRemoveBadge = isEditing,
-                                            onRemoveClick = { onRemoveFromHome(app.componentKey) },
-                                            isDraggedSource = isDragged
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                }
+                            } else {
+                                LaunchedEffect(realPageIdx) {
+                                    pageWidgetHeightPx[realPageIdx] = 0f
+                                }
+                            }
+
+                            // 4-column icon grid below widgets
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            ) {
+                                pageKeys.forEachIndexed { itemIdx, appKey ->
+                                    val app = appsByKey[appKey] ?: return@forEachIndexed
+                                    key(app.componentKey) {
+                                        val row = itemIdx / GRID_COLUMNS
+                                        val col = itemIdx % GRID_COLUMNS
+                                        val targetOffset = IntOffset(
+                                            x = (col * cellWidthPx).roundToInt(),
+                                            y = (row * cellHeightPx).roundToInt()
                                         )
+                                        val animatedOffset by animateIntOffsetAsState(
+                                            targetValue = targetOffset,
+                                            animationSpec = SlotSlideSpring,
+                                            label = "iconSlot_${app.componentKey}"
+                                        )
+
+                                        val direction = if ((realPageIdx + itemIdx) % 2 == 0) 1f else -1f
+                                        var tilePosInRoot by remember { mutableStateOf(Offset.Zero) }
+                                        val isDragged = activeDrag?.app?.componentKey == app.componentKey
+
+                                        Box(
+                                            modifier = Modifier
+                                                .offset { animatedOffset }
+                                                .width(cellWidthDp)
+                                                .height(cellHeightDp)
+                                                .onGloballyPositioned { coords ->
+                                                    tilePosInRoot = coords.positionInRoot()
+                                                }
+                                                .then(
+                                                    if (isEditing) {
+                                                        Modifier.pointerInput(app.componentKey, isEditing, realPageIdx) {
+                                                            var dragOrigin = Offset.Zero
+                                                            var accumulatedDelta = Offset.Zero
+                                                            detectDragGestures(
+                                                                onDragStart = { startOffset ->
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                    dragOrigin = tilePosInRoot + startOffset
+                                                                    accumulatedDelta = Offset.Zero
+                                                                    activeDrag = DragPayload(
+                                                                        app = app,
+                                                                        fromDock = false,
+                                                                        sourcePageIndex = realPageIdx,
+                                                                        pointerInRoot = dragOrigin
+                                                                    )
+                                                                    lastReorderKey = null
+                                                                },
+                                                                onDragEnd = { handleDragEnd() },
+                                                                onDragCancel = { handleDragEnd() },
+                                                                onDrag = { change, dragAmount ->
+                                                                    change.consume()
+                                                                    accumulatedDelta += dragAmount
+                                                                    handleDragMove(app.componentKey, dragOrigin + accumulatedDelta)
+                                                                }
+                                                            )
+                                                        }
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                ),
+                                            contentAlignment = Alignment.TopCenter
+                                        ) {
+                                            AppIconItem(
+                                                app = app,
+                                                appRepository = appRepository,
+                                                activePackPackage = activePackPackage,
+                                                customOverride = customIcons[app.componentKey],
+                                                iconVersion = iconVersion,
+                                                iconSize = iconSize,
+                                                showLabel = true,
+                                                onClick = onAppClick,
+                                                onLongClick = onAppLongClick,
+                                                isEditing = isEditing,
+                                                jiggleDegrees = {
+                                                    if (isDragged) 0f else jiggle.value * JIGGLE_MAX_DEGREES * direction
+                                                },
+                                                showRemoveBadge = isEditing,
+                                                onRemoveClick = { onRemoveFromHome(app.componentKey) },
+                                                isDraggedSource = isDragged
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -593,7 +725,8 @@ fun HomeScreen(
                                                                 val realPage = visiblePageIndices[visIdx]
                                                                 val colCount = GRID_COLUMNS
                                                                 val relX = (drag.pointerInRoot.x - gridBoundsInRoot.left).coerceAtLeast(0f)
-                                                                val relY = (drag.pointerInRoot.y - gridBoundsInRoot.top).coerceAtLeast(0f)
+                                                                val widgetOffY = pageWidgetHeightPx[realPage] ?: 0f
+                                                                val relY = (drag.pointerInRoot.y - gridBoundsInRoot.top - widgetOffY).coerceAtLeast(0f)
                                                                 val colW = (gridBoundsInRoot.width / colCount).coerceAtLeast(1f)
                                                                 val rowCount = (currentPageSize / colCount).coerceAtLeast(1)
                                                                 val rowH = (gridBoundsInRoot.height / rowCount).coerceAtLeast(1f)
@@ -693,8 +826,29 @@ fun HomeScreen(
     }
 }
 
+private fun packWidgetsIntoRows(widgets: List<PlacedWidget>): List<List<PlacedWidget>> {
+    val rows = ArrayList<MutableList<PlacedWidget>>()
+    var currentRow = ArrayList<PlacedWidget>()
+    var usedCols = 0
+    for (w in widgets) {
+        val span = w.colSpan.coerceIn(1, GRID_COLUMNS)
+        if (currentRow.isNotEmpty() && usedCols + span > GRID_COLUMNS) {
+            rows.add(currentRow)
+            currentRow = ArrayList()
+            usedCols = 0
+        }
+        currentRow.add(w)
+        usedCols += span
+    }
+    if (currentRow.isNotEmpty()) {
+        rows.add(currentRow)
+    }
+    return rows
+}
+
 @Composable
 private fun EditModeGlassMenu(
+    onAddWidget: () -> Unit,
     onCustomise: () -> Unit,
     onEditWallpaper: () -> Unit,
     onEditPages: () -> Unit,
@@ -722,13 +876,10 @@ private fun EditModeGlassMenu(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Disabled placeholder for Version 3
                 EditMenuTile(
                     title = stringResource(R.string.edit_add_widget),
-                    subtitle = stringResource(R.string.edit_add_widget_soon),
-                    enabled = false,
-                    icon = { PlusVectorIcon(Color.White.copy(alpha = 0.45f), Modifier.size(16.dp)) },
-                    onClick = {},
+                    icon = { PlusVectorIcon(Color.White, Modifier.size(16.dp)) },
+                    onClick = onAddWidget,
                     modifier = Modifier.weight(1f)
                 )
                 EditMenuTile(
@@ -756,7 +907,6 @@ private fun EditModeGlassMenu(
                 )
             }
 
-            // Concentric Done bar at bottom of edit menu
             val doneShape = RoundedCornerShape(ConcentricMetrics.EditMenuItemRadius)
             Box(
                 modifier = Modifier
@@ -790,51 +940,31 @@ private fun EditMenuTile(
     title: String,
     icon: @Composable () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    enabled: Boolean = true
+    modifier: Modifier = Modifier
 ) {
     val tileShape = RoundedCornerShape(ConcentricMetrics.EditMenuItemRadius)
     Row(
         modifier = modifier
-            .height(48.dp)
+            .height(46.dp)
             .clip(tileShape)
-            .background(Color.White.copy(alpha = if (enabled) 0.16f else 0.06f))
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = if (enabled) 0.28f else 0.12f),
-                shape = tileShape
-            )
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(Color.White.copy(alpha = 0.16f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), tileShape)
+            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         icon()
         Spacer(modifier = Modifier.width(8.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    color = if (enabled) Color.White else Color.White.copy(alpha = 0.45f)
-                )
+        Text(
+            text = title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                color = Color.White
             )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 10.sp,
-                        color = Color.White.copy(alpha = 0.42f)
-                    )
-                )
-            }
-        }
+        )
     }
 }

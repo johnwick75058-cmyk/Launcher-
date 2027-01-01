@@ -69,7 +69,7 @@ object ConcentricMetrics {
     val EditMenuPadding = 8.dp
     val EditMenuItemRadius = concentricRadius(EditMenuOuterRadius, EditMenuPadding, EditMenuBorderWidth)
 
-    // Version 2: Modal sheets (Customise, Icon Picker, Edit Pages)
+    // Version 2: Modal sheets (Customise / Settings, Icon Picker, Edit Pages, Widget Picker)
     // 32dp outer - 14dp padding - 1dp border = 17dp inner row/pill/card
     val SheetOuterRadius = 32.dp
     val SheetBorderWidth = 1.dp
@@ -77,4 +77,18 @@ object ConcentricMetrics {
     val SheetInnerRadius = concentricRadius(SheetOuterRadius, SheetPadding, SheetBorderWidth)
     val SheetInnerCardPadding = 6.dp
     val SheetInnerBadgeRadius = concentricRadius(SheetInnerRadius, SheetInnerCardPadding, 1.dp)
+
+    // Version 3: Widget cards (24dp outer - 8dp padding - 1dp border = 15dp inner content)
+    val WidgetOuterRadius = 24.dp
+    val WidgetBorderWidth = 1.dp
+    val WidgetPadding = 8.dp
+    val WidgetInnerRadius = concentricRadius(WidgetOuterRadius, WidgetPadding, WidgetBorderWidth)
+    val TodoPadding = 10.dp
+    val TodoRowRadius = concentricRadius(WidgetOuterRadius, TodoPadding, WidgetBorderWidth)
+
+    // Version 3: Important-Day reminder card (26dp outer - 12dp padding - 1dp border = 13dp inner chip)
+    val ReminderOuterRadius = 26.dp
+    val ReminderBorderWidth = 1.dp
+    val ReminderPadding = 12.dp
+    val ReminderInnerRadius = concentricRadius(ReminderOuterRadius, ReminderPadding, ReminderBorderWidth)
 }

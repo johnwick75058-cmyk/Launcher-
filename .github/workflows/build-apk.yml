@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -65,3 +65,17 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if gh release view v1 >/dev/null 2>&1; then
+            gh release upload v1 "$APK" --clobber
+          else
+            gh release create v1 "$APK" \
+              --target "${GITHUB_SHA}" \
+              --title "Kumkum Home v1" \
+              --notes "Direct download for the debug-signed Kumkum Home release APK (app-release.apk, v5.0.0 code 5)."
+          fi

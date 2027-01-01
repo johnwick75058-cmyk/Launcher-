@@ -1,61 +1,89 @@
-# Kumkum Home — Version 4
+# Kumkum Home — Version 5
 
-A light, fast, private, and safe Android home-screen launcher built with Kotlin and Jetpack Compose.
+A light, fast, private, and safe personal Android home-screen launcher built with Kotlin and Jetpack Compose.
 
-- **No ads, no tracking, no background polling, no wake locks**.
-- **Privacy first**: Music Minutes stays entirely on the phone (no notification text is ever read or sent). Big Message lock-screen notifications show only `"A message from Vansh"` — never the message text.
+- **No ads, no tracking, no background polling, no wake locks, no constant background services.**
+- **Consistent visual system**: built strictly around [DESIGN.md](DESIGN.md) (`#8E2A4E` deep rose, `#F7C8D8` blush pink, `#FFF7FA` soft white, `#E91E63` accent heart pink on small actions only, concentric corners with `inner >= outer / 2`, `4dp` grid, `>= 48dp` touch targets, `14sp+` body text, tabular numerals, and motion strictly `<= 400ms` except shooting stars `900ms` and reminder rim pulse `2s`).
+- **Privacy first**: Music Minutes and Study Timer stay entirely on the phone. Big Message lock-screen notifications show only `"A message from Vansh"` — never message text.
 - **Safe to remove**: Uninstalling returns your phone immediately to its previous launcher.
 - **English (India)** UI, **portrait only**, **Android 8.0 (API 26)+** (`RenderEffect` blur on Android 12+ with translucent fallback below).
 
 ---
 
-## Features
+## Features (Versions 1–5)
 
-### Version 1
-- Real launcher (`MAIN + HOME + DEFAULT`, `singleTask`, `excludeFromRecents`), first-open setup screen with morphing loader → checkmark button.
-- Pink shooting-stars theme (`6–10s` interval, `~900ms`, paused when backgrounded or screen off).
-- Large thin rolling clock (`ACTION_TIME_TICK`, `250ms` per-digit roll), English (India) date/day, greeting for **Kumkum**.
-- iPhone-style 4-column paged icon grid, sliding pill page dots, 4-slot floating frosted glass dock (Phone, Messages, Camera, WhatsApp if installed).
-- Swipe-up App Drawer (`~300ms` spring, home scales to `0.96` and dims), glass search pill, alphabetical 4-column grid, Back returns home.
-- Concentric corners everywhere (`inner radius = outer radius - padding - border`), icon press scale to `0.92` in `90ms` + spring back.
+### Version 1 — Launcher Core & Pink Shooting-Stars Sky
+- Real Android launcher (`MAIN + HOME + DEFAULT`, `singleTask`, `excludeFromRecents`).
+- Friendly first-open setup screen with morphing loader → checkmark button (`360ms`).
+- Pink gradient sky with subtle stars and occasional shooting stars (`6–10s` interval, `900ms` streak, paused automatically when backgrounded or screen off).
+- Large thin rolling clock (`ACTION_TIME_TICK`, `250ms` per-digit roll), English (India) date/day, time-of-day greeting for **Kumkum**.
+- iPhone-style 4-column paged icon grid, sliding-pill page dots (`300ms` spring), 4-slot floating frosted pink glass dock (Phone, Messages, Camera, WhatsApp if installed).
+- Swipe-up App Drawer (`300ms` spring, home scales to `0.96` and dims), glass search pill, alphabetical 4-column grid, Back returns home.
+- Press micro-interaction: icon scales to `0.92` in `90ms` with spring back.
 
-### Version 2
-- ADW/Nova icon packs (`appfilter.xml` / `drawable.xml`) with `200ms` crossfade, DataStore persistence, original-icon fallback, quiet fallback on uninstall.
-- Long-press icon menu (**Change icon**, **Reset icon**, **Add / Remove from home**, **App info**, **Uninstall**), searchable pack icon picker + **Choose from gallery** (zero-permission photo picker stored locally).
-- Edit Mode: long-press empty home area for gentle `~2°` alternating jiggle (`200ms` settle), minus badges, drag-and-drop rearranging across pages (`~250ms` spring), dock slot swapping, **Edit Wallpaper**, **Edit Pages**.
+### Version 2 — Icon Packs, Custom Icons & Edit Mode
+- Standard ADW/Nova icon packs (`appfilter.xml` / `drawable.xml`) with `200ms` crossfade, DataStore persistence, original-icon fallback, and quiet fallback if a pack is uninstalled.
+- Long-press menu on any icon (**Change icon**, **Reset icon**, **Add / Remove from home**, **App info**, **Uninstall**).
+- Searchable icon-pack picker plus **Choose from gallery** (zero-permission Android Photo Picker cropped locally to a rounded square).
+- iPhone-style Edit Mode (long-press empty home area): gentle `~2°` alternating jiggle (`200ms` settle), minus badges, drag-and-drop rearranging across pages (`250ms` spring), dock slot swapping, **Edit Wallpaper**, and **Edit Pages**.
 
-### Version 3
-- Real Android widget hosting (`AppWidgetHost`) with searchable grouped **Widget Picker**, safe bind/configure flow, minus badge removal, and grid-snapped right/bottom edge resize handles.
-- Built-in pink glass **To Do** widget (Small `2 × 2` & Wide `4 × 2`) with quick-add editor, liquid rising heart fill, single bounce, soft strikethrough, done fade to `50%` sorted to bottom, swipe-to-delete, and **Settings → To Do**.
-- **Important Days** in **Settings → Important Days**: upcoming reminders appear at top of home `24 hours` before (`"Tomorrow: <title>"`, slow `~2s` pulsing rim light), switch to `"Today: <title>"` on the day, disappear at end of day, optional one-shot `AlarmManager` alerts with polite one-time `POST_NOTIFICATIONS` request.
+### Version 3 — Widgets, Built-in To Do & Important Days
+- Real Android widget hosting (`AppWidgetHost`) with searchable grouped **Widget Picker**, safe bind/configure flow, minus badge removal, and grid-snapped right/bottom resize handles.
+- Built-in frosted pink glass **To Do** widget (Small `2 × 2` & Wide `4 × 2`) with quick-add dialog, liquid rising heart fill, single soft bounce, animated strikethrough, done items faded to `50%` and sorted to the bottom, swipe-to-delete, and **Settings → To Do**.
+- **Important Days** in **Settings → Important Days**: upcoming reminders appear at the top of home `24 hours` before (`"Tomorrow: <title>"`, gentle `2s` pulsing rim light), switch to `"Today: <title>"` on the day, disappear at end of day, with optional one-shot `AlarmManager` alerts.
 
-### Version 4 (new)
-- **Music Minutes**:
-  - Event-driven `NotificationListenerService` + `MediaSessionManager` counting strictly while `PlaybackState.STATE_PLAYING` (Spotify, YouTube Music, and any other music app). Zero polling, zero wake locks, nothing read or transmitted.
-  - Small pink glass pill under the clock: music note icon + `"Music today: 47 min"` with `250ms` rolling digits (only changed digits roll). Shows `"Tap to set up music minutes"` until notification access is granted.
-  - Tap opens a concentric pink glass detail card showing **Spotify**, **YouTube Music**, **Other apps**, and **Last 7 days** totals. Daily total resets at midnight and keeps the last 7 days locally.
-  - Setup & plain-English privacy explanation in **Settings → Music Minutes** with button opening Android notification-access settings.
-- **Big Message from Vansh**:
-  - Large `34sp` soft pink glass card at the top of home with gentle spring entrance (`scale 0.96 → 1.0`, `~300ms`), heart + `"From Vansh"` label.
-  - Auto fades out after `5–10 minutes` (default `10`), swipe horizontally to dismiss early, tap to open **Hamara Khat** (`com.vansh.hamara_khat`) if installed.
-  - New message replaces any currently shown card and restarts the timer.
-  - Only messages whose sender matches **Vansh's account ID / UID** are accepted; everything else is ignored.
-  - Lock-screen notification never reveals message content — only **`"A message from Vansh"`**.
-  - Without Firebase configured, **Settings → From Vansh → Send test message** previews the big card locally.
+### Version 4 — Music Minutes & Big Message from Vansh
+- **Music Minutes**: event-driven `NotificationListenerService` + `MediaSessionManager` counting strictly while music is actually playing (`PlaybackState.STATE_PLAYING`) across Spotify, YouTube Music, and other music apps. Pill under the clock rolls changed digits (`250ms`); tap opens today's breakdown and last 7 days totals. Midnight reset, stored locally only.
+- **Big Message from Vansh**: large `34sp` soft pink glass card at the top of home with spring entrance (`0.96 → 1.0`, `300ms`), heart + `"From Vansh"` label. Auto fades out after `5–10` minutes, swipe to dismiss early, tap to open **Hamara Khat** (`com.vansh.hamara_khat`) if installed. Strictly verifies sender UID and shows only `"A message from Vansh"` on lock screen. Includes **Settings → From Vansh → Send test message** when Firebase is not yet configured.
 
-> **Deferred to future versions**: Study timer is intentionally not part of Version 4.
+### Version 5 — Study Timer, `DESIGN.md` & Final Polish
+- **Study pill** beside the Music pill under the clock: tap to start a calm **25-minute** focus session.
+- Big frosted pink countdown ring at the top of home with minutes rolling digit by digit (`250ms`, tabular numerals).
+- During the session, app icons, widgets, and dock softly fade to **`35%` opacity** (`400ms`) and icons slightly desaturate; shooting stars slow down (`18–26s` interval) and dim so they do not pull attention.
+- Tapping any faded icon, widget, or drawer app shows `"Study time — 18 min left"` (remaining minutes rounded up) and blocks launching the app.
+- Long-press and hold the Study pill continuously for **1 second** to end early (releasing early cancels smoothly); whole completed minutes are credited.
+- When 25 minutes complete: soft synthesized two-note chime, liquid rising heart fill with one soft bounce, `"Well done, Kumkum"` celebration card with today's study total, and icons fade back in (`400ms`).
+- Today's total and last 7 days breakdown saved locally in DataStore and shown in **Settings → Study**.
+- Active sessions survive screen off and phone restart via one-shot `AlarmManager.setAndAllowWhileIdle` and `RECEIVE_BOOT_COMPLETED` rescheduling (zero polling or wake locks).
+- Modal sheets scale the screen behind to **`0.92`** with a gentle dim, per [DESIGN.md](DESIGN.md).
 
 ---
 
-## Firebase Setup (for Big Message from Vansh)
+## Build `app-release.apk`
 
-Kumkum Home uses the **same Firebase project as Hamara Khat** (`com.vansh.hamara_khat`) for FCM data messages.
+1. **Create a release keystore** (first time only):
+   ```bash
+   keytool -genkeypair -v -keystore kumkum-release.jks -alias kumkum -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. **Create `keystore.properties`** in the project root *(gitignored — never commit secrets)*:
+   ```properties
+   storeFile=kumkum-release.jks
+   storePassword=YOUR_STORE_PASSWORD
+   keyAlias=kumkum
+   keyPassword=YOUR_KEY_PASSWORD
+   ```
+   *(You can also pass `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as environment variables.)*
+3. **Run unit tests, lint, and build the release APK**:
+   ```bash
+   ./gradlew testDebugUnitTest lintDebug assembleRelease
+   ```
+   - Signed output: `app/build/outputs/apk/release/app-release.apk`
+   - Without `keystore.properties`: `app/build/outputs/apk/release/app-release-unsigned.apk`
+   - Quick local debug build: `./gradlew assembleDebug`
+
+*(Note: Optional Firebase setup for Big Message from Vansh — see below.)*
+
+---
+
+## Optional Firebase Setup (Big Message from Vansh)
+
+Kumkum Home uses the **same Firebase project as Hamara Khat** (`com.vansh.hamara_khat`) for FCM data-only messages.
 
 1. In the Firebase Console for your **Hamara Khat** project, add an Android app with package name **`com.kumkum.home`**.
-2. Download **`google-services.json`** and place it in the **project root** (`Launcher-/google-services.json`). *(It is already in `.gitignore` so secrets stay local.)*
-3. Rebuild `./gradlew assembleRelease`. Gradle automatically detects `google-services.json`, enables the `google-services` plugin, bundles `firebase-messaging`, registers `VanshMessagingService`, and flips `BuildConfig.FIREBASE_CONFIGURED` to `true`.
+2. Download **`google-services.json`** and place it in the project root (`Launcher-/google-services.json` — already gitignored).
+3. Rebuild `./gradlew assembleRelease`. Gradle automatically detects `google-services.json`, enables `com.google.gms.google-services`, bundles `firebase-messaging`, registers `VanshMessagingService`, and flips `BuildConfig.FIREBASE_CONFIGURED` to `true`. Without it, **zero** `INTERNET` or `WAKE_LOCK` permissions are included in the APK.
 4. On Kumkum's phone, open **Settings → From Vansh**, paste **Vansh's Firebase UID**, and tap **Save account**.
-5. Send an **FCM data-only message** (do not include a `notification` block, so Android never leaks content onto the lock screen!) with these fields:
+5. Send an **FCM data-only message** (never include a `notification` payload, so Android never leaks message text on the lock screen):
    ```json
    {
      "data": {
@@ -67,34 +95,41 @@ Kumkum Home uses the **same Firebase project as Hamara Khat** (`com.vansh.hamara
    ```
    - `text` (required): message shown big on home.
    - `sender_uid` (required; also accepts `sender` or `from_uid`): must match the saved Vansh UID.
-   - `minutes` (optional): display duration, clamped to `5–10` (defaults to `10`).
+   - `minutes` (optional): display duration clamped to `5–10` (defaults to `10`).
 
 ---
 
-## Build `app-release.apk`
+## Install & Set as Default Home
 
-1. Create a release keystore (first time only):
+1. **Install via USB (ADB)**:
    ```bash
-   keytool -genkeypair -v -keystore kumkum-release.jks -alias kumkum -keyalg RSA -keysize 2048 -validity 10000
+   adb install -r app/build/outputs/apk/release/app-release.apk
    ```
-2. Add `keystore.properties` in the project root:
-   ```properties
-   storeFile=kumkum-release.jks
-   storePassword=YOUR_STORE_PASSWORD
-   keyAlias=kumkum
-   keyPassword=YOUR_KEY_PASSWORD
-   ```
-3. Build and test:
-   ```bash
-   ./gradlew testDebugUnitTest lintDebug assembleRelease
-   ```
-   Output: `app/build/outputs/apk/release/app-release.apk` *(without `keystore.properties`, Gradle outputs `app-release-unsigned.apk`; for quick local testing run `./gradlew assembleDebug`)*.
+   *(Or copy the APK to the phone, tap it, and allow installing from that file manager when prompted.)*
+2. **Set as default home app**:
+   - Open **Kumkum Home** → tap **Set as default home app** → choose **Kumkum Home**.
+   - On some phones you can also switch anytime under **Settings → Apps → Default apps → Home app**.
 
 ---
 
-## Install, set as default, and remove safely
+## Permissions Explained (in simple English)
 
-- **Install**: `adb install -r app/build/outputs/apk/release/app-release.apk` (or copy the APK to the phone and tap to install).
-- **Set as default home**: Open **Kumkum Home** → tap **Set as default home app** → choose **Kumkum Home**.
-- **Music minutes access**: Open **Settings → Music Minutes** → **Open notification access** → toggle **Kumkum Home Music Minutes** on.
-- **Remove safely**: Open **Settings → Apps → Kumkum Home → Uninstall** (or switch back in **Default apps → Home app** first). Android immediately returns to the previous launcher.
+Kumkum Home asks for only what it needs — **no internet permission** (unless you explicitly add Firebase `google-services.json`), **no location**, **no contacts**, **no storage**, and **no microphone**.
+
+- **Notification access** *(optional, for Music Minutes)*:
+  Used **only** to check whether a music app (Spotify, YouTube Music, etc.) is currently playing so Kumkum Home can count your minutes today. **No notification text, chats, or personal messages are ever read, stored, or sent anywhere.**
+  Enable via **Settings → Music Minutes → Open notification access → Kumkum Home Music Minutes**.
+- **Notifications** *(optional, Android 13+)*:
+  Asked politely **once** when you add an Important Day reminder. Used for gentle alerts 24 hours before and on the morning of an Important Day, when a 25-minute Study session finishes, and for private `"A message from Vansh"` alerts (never showing message text on the lock screen).
+- **Run at startup (`RECEIVE_BOOT_COMPLETED`)**:
+  Used silently with no UI prompt to re-register your one-shot Important Day reminders and finish/restore an active Study Timer after a phone restart.
+
+---
+
+## How to Remove Safely & Go Back to Your Old Launcher
+
+Kumkum Home never modifies system settings or deletes data from other apps.
+
+1. *(Optional)* Switch back first: **Settings → Apps → Default apps → Home app** → pick your previous launcher (for example One UI Home, Pixel Launcher, or System Launcher).
+2. Uninstall: **Settings → Apps → Kumkum Home → Uninstall** *(or run `adb uninstall com.kumkum.home`)*.
+3. Android immediately returns to your previous launcher with all your apps and wallpapers untouched.

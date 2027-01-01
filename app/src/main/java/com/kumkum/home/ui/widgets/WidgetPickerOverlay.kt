@@ -197,7 +197,7 @@ fun WidgetPickerOverlay(
                     val closeShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(closeShape)
                             .background(Color.White.copy(alpha = 0.16f))
                             .border(1.dp, Color.White.copy(alpha = 0.28f), closeShape)
@@ -222,7 +222,7 @@ fun WidgetPickerOverlay(
                     borderBottomColor = KumkumColors.SearchBorderBottom,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(48.dp)
                 ) {
                     Row(
                         modifier = Modifier

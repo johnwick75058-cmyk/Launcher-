@@ -90,9 +90,13 @@ import com.kumkum.home.ui.components.PaletteVectorIcon
 import com.kumkum.home.ui.components.PlusVectorIcon
 import com.kumkum.home.ui.components.RollingClockHeader
 import com.kumkum.home.ui.components.SlidingPageIndicator
+import com.kumkum.home.ui.components.StudyCelebrationCard
+import com.kumkum.home.ui.components.StudyCountdownRing
+import com.kumkum.home.ui.components.StudyPill
 import com.kumkum.home.ui.components.VanshMessageCard
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
+import com.kumkum.home.ui.theme.Spacing
 import com.kumkum.home.ui.theme.concentricRadius
 import com.kumkum.home.ui.theme.iconCornerRadius
 import com.kumkum.home.ui.widgets.HomeWidgetFrame
@@ -117,8 +121,9 @@ private data class DragPayload(
 )
 
 /**
- * iOS-style home screen keeping Versions 1-3 intact and adding Version 4 Music Minutes pill
- * under the clock and the Big Message from Vansh glass card at top.
+ * iOS-style home screen keeping Versions 1-4 intact and adding Version 5 Study Timer
+ * (countdown ring, 1-second hold pill, icon/widget/dock fade & desaturation, celebration card)
+ * aligned strictly to DESIGN.md.
  */
 @Composable
 fun HomeScreen(
@@ -127,6 +132,11 @@ fun HomeScreen(
     activeVanshMessage: VanshMessage?,
     hasMusicAccess: Boolean,
     todayMusicMinutes: Int,
+    isStudying: Boolean,
+    studyRemainingMinutes: Int,
+    studyProgressFraction: Float,
+    showStudyCelebration: Boolean,
+    todayStudyMinutes: Int,
     layout: LauncherLayoutState,
     appsByKey: Map<String, AppEntry>,
     appRepository: AppRepository,
@@ -145,6 +155,10 @@ fun HomeScreen(
     onOpenWallpaperPicker: () -> Unit,
     onOpenEditPages: () -> Unit,
     onMusicPillClick: () -> Unit,
+    onStartStudy: () -> Unit,
+    onEndStudyEarly: () -> Unit,
+    onDismissStudyCelebration: () -> Unit,
+    onStudyBlockedTap: () -> Unit,
     onVanshMessageTap: () -> Unit,
     onVanshMessageDismiss: (String) -> Unit,
     onAppClick: (AppEntry) -> Unit,
@@ -247,13 +261,13 @@ fun HomeScreen(
                 rootOriginInWindow = coords.positionInRoot()
                 rootWidthPx = coords.size.width.toFloat().coerceAtLeast(1f)
             }
-            .pointerInput(isEditing) {
+            .pointerInput(isEditing, isStudying) {
                 detectTapGestures(
                     onTap = {
                         if (isEditing) onExitEditMode()
                     },
                     onLongPress = {
-                        if (!isEditing) {
+                        if (!isEditing && !isStudying) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onEnterEditMode()
                         }
@@ -268,9 +282,11 @@ fun HomeScreen(
                 .semantics { contentDescription = drawerHint },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top area: Edit Mode menu OR Vansh message card OR Important Day banner OR full clock + Music pill
+            // Top area: Edit Mode menu OR Study ring OR Celebration OR Vansh message OR Reminder OR Clock + pills
             val headerState = when {
-                isEditing -> 3
+                isEditing -> 5
+                isStudying -> 4
+                showStudyCelebration -> 3
                 activeVanshMessage != null -> 2
                 activeReminders.isNotEmpty() -> 1
                 else -> 0
@@ -278,8 +294,8 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = 6.dp),
+                    .padding(horizontal = Spacing.Lg)
+                    .padding(top = Spacing.Sm, bottom = Spacing.Sm),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
@@ -290,7 +306,7 @@ fun HomeScreen(
                     label = "homeTopHeader"
                 ) { mode ->
                     when (mode) {
-                        3 -> {
+                        5 -> {
                             EditModeGlassMenu(
                                 onAddWidget = onOpenAddWidget,
                                 onCustomise = onOpenCustomise,
@@ -298,6 +314,44 @@ fun HomeScreen(
                                 onEditPages = onOpenEditPages,
                                 onDone = onExitEditMode
                             )
+                        }
+
+                        4 -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = Spacing.Sm),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                StudyCountdownRing(
+                                    remainingMinutes = studyRemainingMinutes,
+                                    progressElapsedFraction = studyProgressFraction
+                                )
+                                Spacer(modifier = Modifier.height(Spacing.Md))
+                                StudyPill(
+                                    isStudying = true,
+                                    onStartStudy = onStartStudy,
+                                    onEndEarly = onEndStudyEarly
+                                )
+                            }
+                        }
+
+                        3 -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                StudyCelebrationCard(
+                                    totalMinutesToday = todayStudyMinutes,
+                                    onDismiss = onDismissStudyCelebration
+                                )
+                                Spacer(modifier = Modifier.height(Spacing.Sm))
+                                RollingClockHeader(
+                                    nowMillis = nowMillis,
+                                    compact = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
 
                         2 -> {
@@ -312,17 +366,19 @@ fun HomeScreen(
                                         onDismiss = onVanshMessageDismiss
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(Spacing.Sm))
                                 RollingClockHeader(
                                     nowMillis = nowMillis,
                                     compact = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                MusicMinutesPill(
-                                    hasAccess = hasMusicAccess,
-                                    todayMinutes = todayMusicMinutes,
-                                    onClick = onMusicPillClick
+                                Spacer(modifier = Modifier.height(Spacing.Sm))
+                                HomeStatusPillsRow(
+                                    hasMusicAccess = hasMusicAccess,
+                                    todayMusicMinutes = todayMusicMinutes,
+                                    onMusicPillClick = onMusicPillClick,
+                                    onStartStudy = onStartStudy,
+                                    onEndStudyEarly = onEndStudyEarly
                                 )
                             }
                         }
@@ -336,17 +392,19 @@ fun HomeScreen(
                                     activeReminders = activeReminders,
                                     onClick = onOpenImportantDays
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(Spacing.Sm))
                                 RollingClockHeader(
                                     nowMillis = nowMillis,
                                     compact = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                MusicMinutesPill(
-                                    hasAccess = hasMusicAccess,
-                                    todayMinutes = todayMusicMinutes,
-                                    onClick = onMusicPillClick
+                                Spacer(modifier = Modifier.height(Spacing.Sm))
+                                HomeStatusPillsRow(
+                                    hasMusicAccess = hasMusicAccess,
+                                    todayMusicMinutes = todayMusicMinutes,
+                                    onMusicPillClick = onMusicPillClick,
+                                    onStartStudy = onStartStudy,
+                                    onEndStudyEarly = onEndStudyEarly
                                 )
                             }
                         }
@@ -355,7 +413,7 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 6.dp),
+                                    .padding(top = Spacing.Md, bottom = Spacing.Xs),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 RollingClockHeader(
@@ -363,11 +421,13 @@ fun HomeScreen(
                                     compact = false,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                MusicMinutesPill(
-                                    hasAccess = hasMusicAccess,
-                                    todayMinutes = todayMusicMinutes,
-                                    onClick = onMusicPillClick
+                                Spacer(modifier = Modifier.height(Spacing.Md))
+                                HomeStatusPillsRow(
+                                    hasMusicAccess = hasMusicAccess,
+                                    todayMusicMinutes = todayMusicMinutes,
+                                    onMusicPillClick = onMusicPillClick,
+                                    onStartStudy = onStartStudy,
+                                    onEndStudyEarly = onEndStudyEarly
                                 )
                             }
                         }
@@ -555,13 +615,15 @@ fun HomeScreen(
                                                         onRemoveWidget = { onRemoveWidget(widget) },
                                                         onResizeWidget = { newCol, newRow ->
                                                             onResizeWidget(widget.id, newCol, newRow)
-                                                        }
+                                                        },
+                                                        dimForStudy = isStudying,
+                                                        onStudyBlockedTap = onStudyBlockedTap
                                                     )
                                                 }
                                             }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Spacer(modifier = Modifier.height(Spacing.Md))
                                 }
                             } else {
                                 LaunchedEffect(realPageIdx) {
@@ -651,7 +713,8 @@ fun HomeScreen(
                                                 },
                                                 showRemoveBadge = isEditing,
                                                 onRemoveClick = { onRemoveFromHome(app.componentKey) },
-                                                isDraggedSource = isDragged
+                                                isDraggedSource = isDragged,
+                                                dimForStudy = isStudying
                                             )
                                         }
                                     }
@@ -703,6 +766,11 @@ fun HomeScreen(
                 )
 
                 val highlightDock = hoveredDockSlot != null && activeDrag != null
+                val dockAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (isStudying) 0.35f else 1f,
+                    animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                    label = "dockStudyAlpha"
+                )
 
                 GlassContainer(
                     cornerRadius = ConcentricMetrics.DockOuterRadius,
@@ -710,7 +778,9 @@ fun HomeScreen(
                     borderTopColor = if (highlightDock) Color.White else KumkumColors.GlassBorderTop,
                     borderBottomColor = if (highlightDock) Color.White.copy(alpha = 0.7f) else KumkumColors.GlassBorderBottom,
                     blurRadius = 24.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = dockAlpha }
                 ) {
                     Row(
                         modifier = Modifier
@@ -834,7 +904,8 @@ fun HomeScreen(
                                     jiggleDegrees = {
                                         if (isDragged) 0f else jiggle.value * JIGGLE_MAX_DEGREES * direction
                                     },
-                                    isDraggedSource = isDragged
+                                    isDraggedSource = isDragged,
+                                    dimForStudy = false // Dock glass layer already fades cleanly to 0.35 alpha
                                 )
                             }
                         }
@@ -960,9 +1031,9 @@ private fun EditModeGlassMenu(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp)
+                    .height(Spacing.MinTouchTarget)
                     .clip(doneShape)
-                    .background(Color.White)
+                    .background(KumkumColors.SoftWhite)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -975,7 +1046,7 @@ private fun EditModeGlassMenu(
                     style = TextStyle(
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         color = KumkumColors.ButtonPrimaryText
                     )
                 )
@@ -994,16 +1065,16 @@ private fun EditMenuTile(
     val tileShape = RoundedCornerShape(ConcentricMetrics.EditMenuItemRadius)
     Row(
         modifier = modifier
-            .height(46.dp)
+            .height(Spacing.MinTouchTarget)
             .clip(tileShape)
             .background(Color.White.copy(alpha = 0.16f))
             .border(1.dp, Color.White.copy(alpha = 0.28f), tileShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = Spacing.Md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         icon()
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(Spacing.Sm))
         Text(
             text = title,
             maxLines = 1,
@@ -1011,9 +1082,35 @@ private fun EditMenuTile(
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = Color.White
+                fontSize = 14.sp,
+                color = KumkumColors.SoftWhite
             )
+        )
+    }
+}
+
+@Composable
+private fun HomeStatusPillsRow(
+    hasMusicAccess: Boolean,
+    todayMusicMinutes: Int,
+    onMusicPillClick: () -> Unit,
+    onStartStudy: () -> Unit,
+    onEndStudyEarly: () -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MusicMinutesPill(
+            hasAccess = hasMusicAccess,
+            todayMinutes = todayMusicMinutes,
+            onClick = onMusicPillClick,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        StudyPill(
+            isStudying = false,
+            onStartStudy = onStartStudy,
+            onEndEarly = onEndStudyEarly
         )
     }
 }

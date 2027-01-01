@@ -12,6 +12,7 @@ import com.kumkum.home.model.LauncherLayoutState
 import com.kumkum.home.model.MusicSource
 import com.kumkum.home.model.MusicTrackerData
 import com.kumkum.home.model.PlacedWidget
+import com.kumkum.home.model.StudyData
 import com.kumkum.home.model.TodoItem
 import com.kumkum.home.model.VanshMessage
 import com.kumkum.home.model.WidgetKind
@@ -32,7 +33,8 @@ data class LauncherPreferences(
     val askedNotificationPermission: Boolean = false,
     val musicData: MusicTrackerData = MusicTrackerData(),
     val vanshMessage: VanshMessage? = null,
-    val vanshSenderAccount: String = ""
+    val vanshSenderAccount: String = "",
+    val studyData: StudyData = StudyData()
 )
 
 class PreferencesStore(context: Context) {
@@ -48,6 +50,7 @@ class PreferencesStore(context: Context) {
         val MUSIC_DATA_JSON = stringPreferencesKey("music_data_json")
         val VANSH_MESSAGE_JSON = stringPreferencesKey("vansh_message_json")
         val VANSH_SENDER_ACCOUNT = stringPreferencesKey("vansh_sender_account")
+        val STUDY_DATA_JSON = stringPreferencesKey("study_data_json")
     }
 
     val preferencesFlow: Flow<LauncherPreferences> = dataStore.data.map { prefs ->
@@ -60,7 +63,8 @@ class PreferencesStore(context: Context) {
             askedNotificationPermission = prefs[Keys.ASKED_NOTIF_PERMISSION] ?: false,
             musicData = decodeMusicData(prefs[Keys.MUSIC_DATA_JSON]),
             vanshMessage = decodeVanshMessage(prefs[Keys.VANSH_MESSAGE_JSON]),
-            vanshSenderAccount = prefs[Keys.VANSH_SENDER_ACCOUNT].orEmpty()
+            vanshSenderAccount = prefs[Keys.VANSH_SENDER_ACCOUNT].orEmpty(),
+            studyData = decodeStudyData(prefs[Keys.STUDY_DATA_JSON])
         )
     }
 
@@ -135,6 +139,13 @@ class PreferencesStore(context: Context) {
 
     suspend fun saveVanshSenderAccount(account: String) {
         dataStore.edit { it[Keys.VANSH_SENDER_ACCOUNT] = account.trim() }
+    }
+
+    suspend fun updateStudyData(transform: (StudyData) -> StudyData) {
+        dataStore.edit { prefs ->
+            val current = decodeStudyData(prefs[Keys.STUDY_DATA_JSON])
+            prefs[Keys.STUDY_DATA_JSON] = encodeStudyData(transform(current))
+        }
     }
 
     private fun encodeCustomIcons(map: Map<String, CustomIconSpec>): String {
@@ -403,6 +414,39 @@ class PreferencesStore(context: Context) {
             )
         } catch (_: Exception) {
             null
+        }
+    }
+
+    private fun encodeStudyData(data: StudyData): String {
+        val obj = JSONObject()
+        val daysObj = JSONObject()
+        data.daysMs.forEach { (key, ms) -> daysObj.put(key, ms) }
+        obj.put("days", daysObj)
+        if (data.activeStartedAtMillis != null) obj.put("startedAt", data.activeStartedAtMillis)
+        if (data.activeEndsAtMillis != null) obj.put("endsAt", data.activeEndsAtMillis)
+        obj.put("celebrate", data.pendingCelebration)
+        return obj.toString()
+    }
+
+    private fun decodeStudyData(raw: String?): StudyData {
+        if (raw.isNullOrBlank()) return StudyData()
+        return try {
+            val obj = JSONObject(raw)
+            val daysObj = obj.optJSONObject("days") ?: JSONObject()
+            val map = LinkedHashMap<String, Long>()
+            val keys = daysObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = daysObj.optLong(key, 0L).coerceAtLeast(0L)
+            }
+            StudyData(
+                daysMs = map,
+                activeStartedAtMillis = if (obj.has("startedAt")) obj.optLong("startedAt") else null,
+                activeEndsAtMillis = if (obj.has("endsAt")) obj.optLong("endsAt") else null,
+                pendingCelebration = obj.optBoolean("celebrate", false)
+            )
+        } catch (_: Exception) {
+            StudyData()
         }
     }
 }

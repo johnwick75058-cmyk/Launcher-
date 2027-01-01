@@ -111,7 +111,7 @@ fun EditPagesOverlay(
                             text = stringResource(R.string.pages_subtitle),
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 color = KumkumColors.TextSecondary.copy(alpha = 0.85f)
                             )
                         )
@@ -120,7 +120,7 @@ fun EditPagesOverlay(
                     val closeShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(closeShape)
                             .background(Color.White.copy(alpha = 0.16f))
                             .border(1.dp, Color.White.copy(alpha = 0.28f), closeShape)

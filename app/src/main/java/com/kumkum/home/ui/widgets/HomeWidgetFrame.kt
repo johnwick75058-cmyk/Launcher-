@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -72,12 +73,24 @@ fun HomeWidgetFrame(
     onOpenAddTodo: () -> Unit,
     onRemoveWidget: () -> Unit,
     onResizeWidget: (newColSpan: Int, newRowSpan: Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dimForStudy: Boolean = false,
+    onStudyBlockedTap: () -> Unit = {}
 ) {
+    val studyAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (dimForStudy) 0.35f else 1f,
+        animationSpec = androidx.compose.animation.core.tween(
+            durationMillis = 400,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
+        ),
+        label = "widgetStudyAlpha"
+    )
+
     Box(
         modifier = modifier
             .width(widthDp)
             .height(heightDp)
+            .graphicsLayer { alpha = studyAlpha }
     ) {
         when (widget.kind) {
             WidgetKind.TODO_SMALL, WidgetKind.TODO_WIDE -> {
@@ -87,7 +100,7 @@ fun HomeWidgetFrame(
                     onToggleTask = onToggleTodo,
                     onDeleteTask = onDeleteTodo,
                     onAddClick = onOpenAddTodo,
-                    interactive = !isEditing,
+                    interactive = !isEditing && !dimForStudy,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -117,7 +130,7 @@ fun HomeWidgetFrame(
                                 style = TextStyle(
                                     fontFamily = FontFamily.SansSerif,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     color = KumkumColors.TextSecondary
                                 )
                             )
@@ -149,6 +162,21 @@ fun HomeWidgetFrame(
                     }
                 }
             }
+        }
+
+        // Mute & block widget taps softly during Study Mode
+        if (dimForStudy && !isEditing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(ConcentricMetrics.WidgetOuterRadius))
+                    .background(KumkumColors.DeepRose.copy(alpha = 0.22f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onStudyBlockedTap
+                    )
+            )
         }
 
         // Edit-mode overlay: consumes touches so resizing/removing never fights internal widget views

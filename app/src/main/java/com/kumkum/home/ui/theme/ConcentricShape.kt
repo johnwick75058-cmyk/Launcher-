@@ -5,11 +5,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Enforces the concentric corners rule everywhere in the UI:
- * inner corner radius = outer corner radius - padding - border width.
+ * 4dp spacing grid tokens defined in DESIGN.md.
+ */
+object Spacing {
+    val Xs = 4.dp
+    val Sm = 8.dp
+    val Md = 12.dp
+    val Lg = 16.dp
+    val Xl = 20.dp
+    val Xxl = 24.dp
+    val Xxxl = 32.dp
+    val MinTouchTarget = 48.dp
+}
+
+/**
+ * Enforces both DESIGN.md concentric corner rules everywhere:
+ * inner radius = outer radius - padding - border width
+ * and inner radius >= outer radius / 2 (clamped cleanly so corners never look mismatched).
  */
 fun concentricRadius(outer: Dp, padding: Dp = 0.dp, border: Dp = 0.dp): Dp {
-    return (outer - padding - border).coerceAtLeast(0.dp)
+    val computed = (outer - padding - border).coerceAtLeast(0.dp)
+    return computed.coerceAtLeast(outer / 2f)
 }
 
 fun concentricRoundedShape(outer: Dp, padding: Dp = 0.dp, border: Dp = 0.dp): RoundedCornerShape {
@@ -17,78 +33,76 @@ fun concentricRoundedShape(outer: Dp, padding: Dp = 0.dp, border: Dp = 0.dp): Ro
 }
 
 /**
- * iOS-style rounded-square corner radius: ~22% of icon tile size.
+ * iOS-style rounded-square corner radius: ~22-25% of icon tile size.
  */
 fun iconCornerRadius(iconSize: Dp): Dp = iconSize * 0.22f
 
 object ConcentricMetrics {
-    // Floating glass dock: 32dp outer - 18dp padding - 1dp border = 13dp inner icon radius
-    // (13dp / 58dp icon ≈ 22.4%, matching iOS squircle feel and concentric geometry)
-    val DockOuterRadius = 32.dp
+    // Floating glass dock: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp half-outer)
+    val DockOuterRadius = 28.dp
     val DockBorderWidth = 1.dp
-    val DockPadding = 18.dp
+    val DockPadding = Spacing.Md
     val DockIconRadius = concentricRadius(DockOuterRadius, DockPadding, DockBorderWidth)
-    val DockIconSize = 58.dp
+    val DockIconSize = 60.dp
 
-    // App drawer sheet: 40dp top corners - 16dp padding - 1dp border = 23dp search pill radius
+    // App drawer sheet: 40dp top corners - 16dp padding - 1dp border = 23dp (>= 20dp)
     val DrawerTopRadius = 40.dp
     val DrawerBorderWidth = 1.dp
-    val DrawerHorizontalPadding = 16.dp
+    val DrawerHorizontalPadding = Spacing.Lg
     val SearchPillRadius = concentricRadius(DrawerTopRadius, DrawerHorizontalPadding, DrawerBorderWidth)
-    val SearchPillHeight = 48.dp
+    val SearchPillHeight = Spacing.MinTouchTarget
     val SearchPillBorderWidth = 1.dp
-    val SearchPillInnerPadding = 6.dp
+    val SearchPillInnerPadding = Spacing.Xs
     val SearchClearRadius = concentricRadius(
         SearchPillRadius,
         SearchPillInnerPadding,
         SearchPillBorderWidth
     )
 
-    // Setup glass card: 32dp outer - 16dp padding - 1dp border = 15dp inner element radius
+    // Setup glass card: 32dp outer - 12dp padding - 1dp border = 19dp (>= 16dp)
     val SetupCardRadius = 32.dp
     val SetupCardBorderWidth = 1.dp
-    val SetupCardPadding = 16.dp
+    val SetupCardPadding = Spacing.Md
     val SetupInnerRadius = concentricRadius(SetupCardRadius, SetupCardPadding, SetupCardBorderWidth)
     val SetupButtonBorderWidth = 1.dp
-    val SetupButtonInnerInset = 4.dp
+    val SetupButtonInnerInset = Spacing.Xs
     val SetupButtonInnerRadius = concentricRadius(
         SetupInnerRadius,
         SetupButtonInnerInset,
         SetupButtonBorderWidth
     )
 
-    // Version 2: Icon context menu (24dp outer - 6dp padding - 1dp border = 17dp inner row)
+    // Icon context menu: 24dp outer - 8dp padding - 1dp border = 15dp (>= 12dp)
     val MenuOuterRadius = 24.dp
     val MenuBorderWidth = 1.dp
-    val MenuPadding = 6.dp
+    val MenuPadding = Spacing.Sm
     val MenuItemRadius = concentricRadius(MenuOuterRadius, MenuPadding, MenuBorderWidth)
 
-    // Version 2: Edit mode menu pill card (28dp outer - 8dp padding - 1dp border = 19dp inner item)
+    // Edit mode menu: 28dp outer - 8dp padding - 1dp border = 19dp (>= 14dp)
     val EditMenuOuterRadius = 28.dp
     val EditMenuBorderWidth = 1.dp
-    val EditMenuPadding = 8.dp
+    val EditMenuPadding = Spacing.Sm
     val EditMenuItemRadius = concentricRadius(EditMenuOuterRadius, EditMenuPadding, EditMenuBorderWidth)
 
-    // Version 2: Modal sheets (Customise / Settings, Icon Picker, Edit Pages, Widget Picker)
-    // 32dp outer - 14dp padding - 1dp border = 17dp inner row/pill/card
+    // Modal sheets (Settings, Pickers, Edit Pages, Music Detail): 32dp - 12dp - 1dp = 19dp (>= 16dp)
     val SheetOuterRadius = 32.dp
     val SheetBorderWidth = 1.dp
-    val SheetPadding = 14.dp
+    val SheetPadding = Spacing.Md
     val SheetInnerRadius = concentricRadius(SheetOuterRadius, SheetPadding, SheetBorderWidth)
-    val SheetInnerCardPadding = 6.dp
+    val SheetInnerCardPadding = Spacing.Xs
     val SheetInnerBadgeRadius = concentricRadius(SheetInnerRadius, SheetInnerCardPadding, 1.dp)
 
-    // Version 3: Widget cards (24dp outer - 8dp padding - 1dp border = 15dp inner content)
+    // Widget cards & To Do rows: 24dp outer - 8dp padding - 1dp border = 15dp (>= 12dp)
     val WidgetOuterRadius = 24.dp
     val WidgetBorderWidth = 1.dp
-    val WidgetPadding = 8.dp
+    val WidgetPadding = Spacing.Sm
     val WidgetInnerRadius = concentricRadius(WidgetOuterRadius, WidgetPadding, WidgetBorderWidth)
-    val TodoPadding = 10.dp
+    val TodoPadding = Spacing.Sm
     val TodoRowRadius = concentricRadius(WidgetOuterRadius, TodoPadding, WidgetBorderWidth)
 
-    // Version 3: Important-Day reminder card (26dp outer - 12dp padding - 1dp border = 13dp inner chip)
-    val ReminderOuterRadius = 26.dp
+    // Reminder / Vansh / Study Celebration card: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp)
+    val ReminderOuterRadius = 28.dp
     val ReminderBorderWidth = 1.dp
-    val ReminderPadding = 12.dp
+    val ReminderPadding = Spacing.Md
     val ReminderInnerRadius = concentricRadius(ReminderOuterRadius, ReminderPadding, ReminderBorderWidth)
 }

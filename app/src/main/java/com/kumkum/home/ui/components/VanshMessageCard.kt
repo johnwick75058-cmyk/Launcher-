@@ -78,7 +78,7 @@ fun VanshMessageCard(
             if (remainingMs > 0L) {
                 delay(remainingMs)
             }
-            cardAlpha.animateTo(0f, tween(durationMillis = 420))
+            cardAlpha.animateTo(0f, tween(durationMillis = 400))
             onDismiss(message.id)
         }
 
@@ -139,8 +139,8 @@ fun VanshMessageCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HeartGlyph(
                         filledFraction = 1f,
-                        fillColor = Color(0xFFFF6D9E),
-                        strokeColor = Color.White,
+                        fillColor = KumkumColors.AccentHeartPink,
+                        strokeColor = KumkumColors.SoftWhite,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -149,7 +149,7 @@ fun VanshMessageCard(
                         style = TextStyle(
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             color = KumkumColors.TextSecondary
                         )
                     )

@@ -3,6 +3,7 @@ package com.kumkum.home.ui.components
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -36,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,11 +67,12 @@ import com.kumkum.home.ui.theme.iconCornerRadius
 private const val ICON_PRESS_SCALE = 0.92f
 private const val ICON_PRESS_DURATION_MS = 90
 private const val ICON_CROSSFADE_MS = 200
+private const val STUDY_FADE_MS = 400
 
 /**
- * iOS-style rounded-square app icon (~22% corner radius) with cached icon pack & custom override
- * loading, 200ms crossfade on icon changes, exact 90ms scale-to-0.92 press feedback, long-press
- * menu trigger, optional edit-mode jiggle rotation lambda, and top-left minus badge.
+ * iOS-style rounded-square app icon with exact-shape skeleton crossfade (200ms),
+ * 90ms scale-to-0.92 press feedback, long-press menu hook, edit-mode jiggle & minus badge,
+ * and Study Mode fade (0.35 alpha + muted saturation in 400ms).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -89,12 +93,27 @@ fun AppIconItem(
     showRemoveBadge: Boolean = false,
     onRemoveClick: (() -> Unit)? = null,
     isDraggedSource: Boolean = false,
-    interactive: Boolean = true
+    interactive: Boolean = true,
+    dimForStudy: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = remember { Animatable(1f) }
+
+    val studyAlpha by animateFloatAsState(
+        targetValue = if (dimForStudy) 0.35f else 1f,
+        animationSpec = tween(durationMillis = STUDY_FADE_MS, easing = FastOutSlowInEasing),
+        label = "studyIconAlpha"
+    )
+
+    val desaturateFilter = remember(dimForStudy) {
+        if (dimForStudy) {
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.28f) })
+        } else {
+            null
+        }
+    }
 
     LaunchedEffect(isPressed, interactive, isEditing) {
         if (isPressed && interactive && !isEditing) {
@@ -120,7 +139,6 @@ fun AppIconItem(
         appRepository.cacheKeyFor(app, activePackPackage, customOverride)
     }
 
-    // Hold the last displayed bitmap so pack/custom switches smoothly crossfade over 200ms
     var iconBitmap by remember(app.componentKey) {
         mutableStateOf<ImageBitmap?>(appRepository.getCachedIcon(cacheKey))
     }
@@ -157,8 +175,10 @@ fun AppIconItem(
             onClick = { onClick(app) },
             onLongClick = onLongClick?.let { callback ->
                 {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    callback(app)
+                    if (!dimForStudy) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        callback(app)
+                    }
                 }
             }
         )
@@ -172,7 +192,7 @@ fun AppIconItem(
                 scaleX = scale.value
                 scaleY = scale.value
                 rotationZ = jiggleDegrees()
-                alpha = if (isDraggedSource) 0.22f else 1f
+                alpha = if (isDraggedSource) 0.22f else studyAlpha
             }
             .then(clickModifier),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -188,8 +208,8 @@ fun AppIconItem(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color(0xFFFFD6E6).copy(alpha = 0.16f)
+                                KumkumColors.SoftWhite.copy(alpha = 0.24f),
+                                KumkumColors.BlushPink.copy(alpha = 0.16f)
                             )
                         )
                     )
@@ -197,8 +217,8 @@ fun AppIconItem(
                         width = tileBorderWidth,
                         brush = Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.42f),
-                                Color.White.copy(alpha = 0.12f)
+                                KumkumColors.SoftWhite.copy(alpha = 0.42f),
+                                KumkumColors.SoftWhite.copy(alpha = 0.12f)
                             )
                         ),
                         shape = tileShape
@@ -215,25 +235,19 @@ fun AppIconItem(
                             bitmap = targetBitmap,
                             contentDescription = app.label,
                             contentScale = ContentScale.Crop,
+                            colorFilter = desaturateFilter,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(innerIconShape)
                         )
                     } else {
+                        // Exact-shape skeleton placeholder while icon loads
                         Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = app.label.firstOrNull()?.uppercase().orEmpty(),
-                                style = TextStyle(
-                                    fontFamily = FontFamily.SansSerif,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 22.sp,
-                                    color = KumkumColors.TextPrimary
-                                )
-                            )
-                        }
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(innerIconShape)
+                                .background(KumkumColors.SkeletonTint)
+                        )
                     }
                 }
             }

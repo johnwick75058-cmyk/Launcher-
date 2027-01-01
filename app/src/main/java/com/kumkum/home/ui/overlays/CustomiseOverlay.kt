@@ -54,6 +54,7 @@ import com.kumkum.home.data.IconPackManager
 import com.kumkum.home.model.IconPackInfo
 import com.kumkum.home.model.ImportantDay
 import com.kumkum.home.model.MusicTrackerData
+import com.kumkum.home.model.StudyData
 import com.kumkum.home.model.TodoItem
 import com.kumkum.home.music.MusicMinutesLogic
 import com.kumkum.home.ui.components.CheckVectorIcon
@@ -62,8 +63,10 @@ import com.kumkum.home.ui.components.GlassContainer
 import com.kumkum.home.ui.components.MusicNoteVectorIcon
 import com.kumkum.home.ui.components.PaletteVectorIcon
 import com.kumkum.home.ui.components.PlusVectorIcon
+import com.kumkum.home.ui.components.StudySettingsTab
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
+import com.kumkum.home.ui.theme.Spacing
 import com.kumkum.home.ui.theme.concentricRadius
 import com.kumkum.home.ui.widgets.HeartGlyph
 import com.kumkum.home.ui.widgets.TodoTaskRow
@@ -72,13 +75,14 @@ enum class SettingsTab {
     ICON_PACKS,
     TODO,
     MUSIC_MINUTES,
+    STUDY,
     IMPORTANT_DAYS,
     VANSH_MESSAGE
 }
 
 /**
  * Unified concentric pink glass Settings hub covering Icon Packs, To Do,
- * Music Minutes, Important Days, and Big Message from Vansh.
+ * Music Minutes, Study, Important Days, and Big Message from Vansh.
  */
 @Composable
 fun CustomiseOverlay(
@@ -88,6 +92,7 @@ fun CustomiseOverlay(
     todos: List<TodoItem>,
     importantDays: List<ImportantDay>,
     musicData: MusicTrackerData,
+    studyData: StudyData,
     hasNotificationAccess: Boolean,
     vanshSenderAccount: String,
     nowMillis: Long,
@@ -178,7 +183,7 @@ fun CustomiseOverlay(
                     val closeShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(Spacing.MinTouchTarget)
                             .clip(closeShape)
                             .background(Color.White.copy(alpha = 0.16f))
                             .border(1.dp, Color.White.copy(alpha = 0.28f), closeShape)
@@ -190,7 +195,7 @@ fun CustomiseOverlay(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.Md))
 
                 // Horizontally scrollable concentric tab pills so every full label stays readable
                 val tabTrackShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
@@ -204,8 +209,8 @@ fun CustomiseOverlay(
                         .background(Color.White.copy(alpha = 0.12f))
                         .border(1.dp, Color.White.copy(alpha = 0.20f), tabTrackShape)
                         .horizontalScroll(rememberScrollState())
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(Spacing.Xs),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.Xs)
                 ) {
                     SettingsSegmentPill(stringResource(R.string.settings_tab_icons), activeTab == SettingsTab.ICON_PACKS, tabPillShape) {
                         activeTab = SettingsTab.ICON_PACKS
@@ -215,6 +220,9 @@ fun CustomiseOverlay(
                     }
                     SettingsSegmentPill(stringResource(R.string.settings_tab_music), activeTab == SettingsTab.MUSIC_MINUTES, tabPillShape) {
                         activeTab = SettingsTab.MUSIC_MINUTES
+                    }
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_study), activeTab == SettingsTab.STUDY, tabPillShape) {
+                        activeTab = SettingsTab.STUDY
                     }
                     SettingsSegmentPill(stringResource(R.string.settings_tab_days), activeTab == SettingsTab.IMPORTANT_DAYS, tabPillShape) {
                         activeTab = SettingsTab.IMPORTANT_DAYS
@@ -232,7 +240,7 @@ fun CustomiseOverlay(
                             text = stringResource(R.string.customise_subtitle),
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 color = KumkumColors.TextSecondary.copy(alpha = 0.85f)
                             )
                         )
@@ -373,6 +381,13 @@ fun CustomiseOverlay(
                             hasAccess = hasNotificationAccess,
                             nowMillis = nowMillis,
                             onOpenAccessSettings = onOpenNotificationAccess
+                        )
+                    }
+
+                    SettingsTab.STUDY -> {
+                        StudySettingsTab(
+                            studyData = studyData,
+                            nowMillis = nowMillis
                         )
                     }
 
@@ -659,11 +674,11 @@ private fun SettingsSegmentPill(
 ) {
     Box(
         modifier = Modifier
-            .height(34.dp)
+            .height(Spacing.MinTouchTarget)
             .clip(shape)
             .background(if (selected) Color.White else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = Spacing.Md),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -672,7 +687,7 @@ private fun SettingsSegmentPill(
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 color = if (selected) KumkumColors.ButtonPrimaryText else Color.White.copy(alpha = 0.88f)
             )
         )

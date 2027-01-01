@@ -45,13 +45,19 @@ private data class ShootingStarSpec(
 private const val SHOOTING_STAR_DURATION_MS = 900
 private const val SHOOTING_STAR_MIN_DELAY_MS = 6_000L
 private const val SHOOTING_STAR_MAX_DELAY_MS = 10_000L
+private const val STUDY_MIN_DELAY_MS = 18_000L
+private const val STUDY_MAX_DELAY_MS = 26_000L
 
 /**
  * Pink gradient sky with static tiny white stars and an occasional lifecycle-aware shooting star.
  * Zero continuous idle animation: pauses completely when screen turns off or app moves to background.
+ * During Study Mode, shooting stars become calmer and less frequent.
  */
 @Composable
-fun ShootingStarsSky(modifier: Modifier = Modifier) {
+fun ShootingStarsSky(
+    modifier: Modifier = Modifier,
+    studyMode: Boolean = false
+) {
     val stars = remember { generateDeterministicStars(count = 58, seed = 20270101L) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -71,7 +77,7 @@ fun ShootingStarsSky(modifier: Modifier = Modifier) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0x40FFF0F6),
+                        Color(0x40FFF7FA),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.5f, size.height * 0.90f),
@@ -100,24 +106,28 @@ fun ShootingStarsSky(modifier: Modifier = Modifier) {
         }
 
         // Isolated shooting star leaf so animating it never recomposes the home grid or clock
-        ShootingStarLayer(modifier = Modifier.fillMaxSize())
+        ShootingStarLayer(studyMode = studyMode, modifier = Modifier.fillMaxSize())
     }
 }
 
 @Composable
-private fun ShootingStarLayer(modifier: Modifier = Modifier) {
+private fun ShootingStarLayer(
+    studyMode: Boolean,
+    modifier: Modifier = Modifier
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val progress = remember { Animatable(0f) }
     var activeSpec by remember { mutableStateOf<ShootingStarSpec?>(null) }
 
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, studyMode) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
                 while (true) {
-                    val waitMs = Random.nextLong(
-                        SHOOTING_STAR_MIN_DELAY_MS,
-                        SHOOTING_STAR_MAX_DELAY_MS + 1L
-                    )
+                    val waitMs = if (studyMode) {
+                        Random.nextLong(STUDY_MIN_DELAY_MS, STUDY_MAX_DELAY_MS + 1L)
+                    } else {
+                        Random.nextLong(SHOOTING_STAR_MIN_DELAY_MS, SHOOTING_STAR_MAX_DELAY_MS + 1L)
+                    }
                     delay(waitMs)
 
                     activeSpec = nextShootingStar()
@@ -144,12 +154,13 @@ private fun ShootingStarLayer(modifier: Modifier = Modifier) {
         val t = progress.value
         if (t <= 0f || t >= 1f) return@Canvas
 
-        // Smooth fade-in then long gentle fade-out
+        // Smooth fade-in then long gentle fade-out (softer in Study Mode)
+        val studyDim = if (studyMode) 0.55f else 1f
         val opacity = when {
             t < 0.16f -> t / 0.16f
             t > 0.72f -> ((1f - t) / 0.28f).coerceIn(0f, 1f)
             else -> 1f
-        }
+        } * studyDim
 
         val travelPx = size.width * spec.lengthFraction
         val tailPx = size.width * spec.tailLengthFraction

@@ -106,9 +106,9 @@ fun MusicMinutesPill(
         TextStyle(
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontFeatureSettings = "tnum",
-            color = Color.White
+            color = KumkumColors.SoftWhite
         )
     }
 
@@ -116,11 +116,12 @@ fun MusicMinutesPill(
         shape = pillShape,
         borderWidth = 1.dp,
         blurRadius = 18.dp,
-        topTint = Color(0x52FFEAF3),
-        bottomTint = Color(0x2EFFC8DC),
-        fallbackTopTint = Color(0x66FFF0F6),
-        fallbackBottomTint = Color(0x40F8BDD4),
+        topTint = Color(0x52FFF7FA),
+        bottomTint = Color(0x2EF7C8D8),
+        fallbackTopTint = Color(0x6BFFF7FA),
+        fallbackBottomTint = Color(0x45F7C8D8),
         modifier = modifier
+            .height(48.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -128,7 +129,9 @@ fun MusicMinutesPill(
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+            modifier = Modifier
+                .height(48.dp)
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MusicNoteVectorIcon(
@@ -139,11 +142,15 @@ fun MusicMinutesPill(
             if (!hasAccess) {
                 Text(
                     text = stringResource(R.string.music_pill_setup),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = textStyle
                 )
             } else {
                 Text(
                     text = stringResource(R.string.music_pill_prefix),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     style = textStyle
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,6 +176,7 @@ fun MusicMinutesPill(
                 }
                 Text(
                     text = stringResource(R.string.music_pill_unit),
+                    maxLines = 1,
                     style = textStyle
                 )
             }
@@ -258,7 +266,8 @@ fun MusicMinutesDetailOverlay(
                                 stringResource(R.string.music_minutes_value, totalMin),
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
+                                fontFeatureSettings = "tnum",
                                 color = KumkumColors.TextSecondary
                             )
                         )
@@ -267,7 +276,7 @@ fun MusicMinutesDetailOverlay(
                     val closeShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(closeShape)
                             .background(Color.White.copy(alpha = 0.16f))
                             .border(1.dp, Color.White.copy(alpha = 0.28f), closeShape)
@@ -275,7 +284,7 @@ fun MusicMinutesDetailOverlay(
                             .semantics { contentDescription = closeCd },
                         contentAlignment = Alignment.Center
                     ) {
-                        CloseVectorIcon(Color.White, Modifier.size(15.dp))
+                        CloseVectorIcon(Color.White, Modifier.size(16.dp))
                     }
                 }
 
@@ -299,13 +308,13 @@ fun MusicMinutesDetailOverlay(
                     style = TextStyle(
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         color = KumkumColors.TextSecondary
                     )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     sevenDays.forEach { (label, stats) ->
                         val minVal = MusicMinutesLogic.msToMinutes(stats.totalMs)
                         val fraction = (minVal.toFloat() / maxDayMin.toFloat()).coerceIn(0f, 1f)
@@ -315,11 +324,11 @@ fun MusicMinutesDetailOverlay(
                         ) {
                             Text(
                                 text = label,
-                                modifier = Modifier.width(68.dp),
+                                modifier = Modifier.width(76.dp),
                                 style = TextStyle(
                                     fontFamily = FontFamily.SansSerif,
-                                    fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.9f)
+                                    fontSize = 14.sp,
+                                    color = KumkumColors.SoftWhite.copy(alpha = 0.9f)
                                 )
                             )
                             Box(
@@ -335,7 +344,7 @@ fun MusicMinutesDetailOverlay(
                                             .fillMaxWidth(fraction.coerceAtLeast(0.04f))
                                             .height(8.dp)
                                             .clip(RoundedCornerShape(50))
-                                            .background(Color(0xFFFFB2CE))
+                                            .background(KumkumColors.BlushPink)
                                     )
                                 }
                             }
@@ -345,20 +354,21 @@ fun MusicMinutesDetailOverlay(
                                 style = TextStyle(
                                     fontFamily = FontFamily.SansSerif,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = Color.White
+                                    fontSize = 14.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = KumkumColors.SoftWhite
                                 )
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(40.dp)
+                        .height(48.dp)
                         .clip(cardShape)
                         .background(Color.White.copy(alpha = 0.16f))
                         .border(1.dp, Color.White.copy(alpha = 0.28f), cardShape)
@@ -370,8 +380,8 @@ fun MusicMinutesDetailOverlay(
                         style = TextStyle(
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 13.sp,
-                            color = Color.White
+                            fontSize = 14.sp,
+                            color = KumkumColors.SoftWhite
                         )
                     )
                 }
@@ -392,7 +402,7 @@ private fun MusicStatTile(
             .clip(shape)
             .background(Color.White.copy(alpha = 0.14f))
             .border(1.dp, Color.White.copy(alpha = 0.24f), shape)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -400,18 +410,20 @@ private fun MusicStatTile(
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                color = Color.White
+                fontSize = 16.sp,
+                fontFeatureSettings = "tnum",
+                color = KumkumColors.SoftWhite
             )
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
-                fontSize = 11.sp,
-                color = KumkumColors.TextSecondary.copy(alpha = 0.85f)
+                fontSize = 12.sp,
+                color = KumkumColors.TextSecondary.copy(alpha = 0.9f)
             )
         )
     }

@@ -63,6 +63,7 @@
     <string name="settings_tab_icons">Icon Packs</string>
     <string name="settings_tab_todo">To Do</string>
     <string name="settings_tab_music">Music Minutes</string>
+    <string name="settings_tab_study">Study</string>
     <string name="settings_tab_days">Important Days</string>
     <string name="settings_tab_vansh">From Vansh</string>
     <string name="customise_subtitle">Choose an icon pack for your home screen, dock and drawer.</string>
@@ -167,6 +168,23 @@
     <string name="vansh_send_test">Send test message</string>
     <string name="vansh_test_message">Miss you, Kumkum! Drink some water.</string>
     <string name="vansh_hamara_khat_missing">Hamara Khat is not installed on this phone</string>
+
+    <!-- Study Timer -->
+    <string name="study_pill_idle">Study</string>
+    <string name="study_pill_hold_hint">Hold 1s to end</string>
+    <string name="study_min_left">min left</string>
+    <string name="study_toast_blocked">Study time — %1$d min left</string>
+    <string name="study_well_done">Well done, Kumkum</string>
+    <string name="study_total_today">%1$d study min today</string>
+    <string name="study_dismiss">Done</string>
+    <string name="study_started_toast">Study session started — 25 min</string>
+    <string name="study_ended_early_toast">Study session ended</string>
+    <string name="study_last_7_days">Last 7 days</string>
+    <string name="study_minutes_value">%1$d min</string>
+    <string name="study_today_label">Today</string>
+    <string name="study_subtitle">Tap Study on home to start a calm 25-minute focus session.</string>
+    <string name="study_notif_channel_name">Study Timer</string>
+    <string name="study_notif_channel_desc">Gentle alert when a 25-minute study session finishes</string>
 
     <!-- General -->
     <string name="cd_close">Close</string>

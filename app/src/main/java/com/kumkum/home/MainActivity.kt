@@ -25,6 +25,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -74,6 +76,9 @@ import com.kumkum.home.model.WidgetKind
 import com.kumkum.home.music.MusicMinutesLogic
 import com.kumkum.home.music.MusicNotificationListener
 import com.kumkum.home.reminders.ReminderScheduler
+import com.kumkum.home.study.StudyAlarmScheduler
+import com.kumkum.home.study.StudyChimePlayer
+import com.kumkum.home.study.StudyTimerLogic
 import com.kumkum.home.ui.components.MusicMinutesDetailOverlay
 import com.kumkum.home.ui.components.ShootingStarsSky
 import com.kumkum.home.ui.drawer.AppDrawer
@@ -90,6 +95,7 @@ import com.kumkum.home.ui.theme.KumkumHomeTheme
 import com.kumkum.home.ui.widgets.AddTodoDialogOverlay
 import com.kumkum.home.ui.widgets.WidgetPickerOverlay
 import com.kumkum.home.vansh.VanshMessageProcessor
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -125,6 +131,7 @@ class MainActivity : ComponentActivity() {
         appWidgetManager = AppWidgetManager.getInstance(applicationContext)
         ReminderScheduler.ensureNotificationChannel(applicationContext)
         VanshMessageProcessor.ensureNotificationChannel(applicationContext)
+        StudyAlarmScheduler.ensureNotificationChannel(applicationContext)
 
         val appRepository = AppRepository(applicationContext)
         val preferencesStore = PreferencesStore(applicationContext)
@@ -263,6 +270,42 @@ private fun KumkumLauncherApp(
         MusicMinutesLogic.msToMinutes(
             MusicMinutesLogic.liveStatsForToday(prefs.musicData, nowMillis).totalMs
         )
+    }
+
+    // Study Timer derived state (AlarmManager handles screen-off/reboot persistence)
+    val isStudying = remember(prefs.studyData, nowMillis) {
+        StudyTimerLogic.isStudying(prefs.studyData, nowMillis)
+    }
+    val studyRemainingMinutes = remember(prefs.studyData, nowMillis) {
+        StudyTimerLogic.remainingMinutesCeil(prefs.studyData, nowMillis)
+    }
+    val studyProgressFraction = remember(prefs.studyData, nowMillis) {
+        StudyTimerLogic.progressElapsedFraction(prefs.studyData, nowMillis)
+    }
+    val todayStudyMinutes = remember(prefs.studyData, nowMillis) {
+        StudyTimerLogic.todayStudyMinutes(prefs.studyData, nowMillis)
+    }
+    val showStudyCelebration = prefs.studyData.pendingCelebration && !isStudying
+
+    // Complete active study session on exact expiry while home screen is open
+    LaunchedEffect(prefs.studyData.activeEndsAtMillis) {
+        val endsAt = prefs.studyData.activeEndsAtMillis ?: return@LaunchedEffect
+        val remaining = endsAt - System.currentTimeMillis()
+        if (remaining > 0L) {
+            delay(remaining)
+        }
+        val completedNow = System.currentTimeMillis()
+        var justFinished = false
+        preferencesStore.updateStudyData { current ->
+            val (updated, completed) = StudyTimerLogic.completeIfExpired(current, completedNow)
+            justFinished = completed
+            updated
+        }
+        if (justFinished) {
+            nowMillis = completedNow
+            StudyAlarmScheduler.cancel(context)
+            StudyChimePlayer.playSoftChime()
+        }
     }
 
     // Quietly clear expired Vansh message from DataStore
@@ -418,8 +461,18 @@ private fun KumkumLauncherApp(
         if (savedPrefs.layout == null) {
             preferencesStore.saveLayout(reconciled)
         }
-        // Keep one-shot AlarmManager reminders in sync on startup
+        // Keep one-shot AlarmManager reminders and Study Timer state in sync on startup
         ReminderScheduler.syncAllAlarms(context, savedPrefs.importantDays)
+        val startupNow = System.currentTimeMillis()
+        val (reconciledStudy, studyExpiredOnStart) = StudyTimerLogic.completeIfExpired(
+            savedPrefs.studyData,
+            startupNow
+        )
+        if (studyExpiredOnStart) {
+            preferencesStore.updateStudyData { StudyTimerLogic.completeIfExpired(it, startupNow).first }
+        } else if (reconciledStudy.activeEndsAtMillis != null) {
+            StudyAlarmScheduler.scheduleCompletion(context, reconciledStudy.activeEndsAtMillis)
+        }
         isLoadingApps = false
     }
 
@@ -427,11 +480,15 @@ private fun KumkumLauncherApp(
         refreshApps()
     }
 
-    // Re-check default home status on resume
+    // Re-check default home status, music access, and study timer on resume
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasMusicAccess = MusicNotificationListener.isNotificationAccessGranted(context)
+                scope.launch {
+                    val resumeNow = System.currentTimeMillis()
+                    preferencesStore.updateStudyData { StudyTimerLogic.completeIfExpired(it, resumeNow).first }
+                }
                 val nowDefault = LauncherHelper.isDefaultLauncher(context)
                 isDefaultLauncher = nowDefault
                 if (nowDefault) {
@@ -537,14 +594,26 @@ private fun KumkumLauncherApp(
         }
     }
 
+    val showStudyBlockedToast: () -> Unit = {
+        Toast.makeText(
+            context,
+            context.getString(R.string.study_toast_blocked, studyRemainingMinutes.coerceAtLeast(1)),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     val launchApp: (AppEntry) -> Unit = { app ->
-        val launched = LauncherHelper.launchApp(context, app)
-        if (!launched) {
-            Toast.makeText(
-                context,
-                context.getString(R.string.app_launch_error),
-                Toast.LENGTH_SHORT
-            ).show()
+        if (isStudying) {
+            showStudyBlockedToast()
+        } else {
+            val launched = LauncherHelper.launchApp(context, app)
+            if (!launched) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.app_launch_error),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -611,9 +680,24 @@ private fun KumkumLauncherApp(
     val hasAnyOverlay = menuApp != null || pickerApp != null || settingsTab != null ||
         showEditPages || showWidgetPicker || showAddTodoDialog || showMusicDetail || showNotifRationale
 
+    // DESIGN.md: sheets scale the behind-screen softly to 0.92 with subtle dim
+    val sheetBehindScale by animateFloatAsState(
+        targetValue = if (hasAnyOverlay) 0.92f else 1f,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "sheetBehindScale"
+    )
+    val sheetBehindDim by animateFloatAsState(
+        targetValue = if (hasAnyOverlay) 0.22f else 0f,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "sheetBehindDim"
+    )
+
     Box(modifier = Modifier.fillMaxSize()) {
         // Shared battery-friendly pink sky + static stars + lifecycle-aware shooting stars
-        ShootingStarsSky(modifier = Modifier.fillMaxSize())
+        ShootingStarsSky(
+            modifier = Modifier.fillMaxSize(),
+            studyMode = isStudying
+        )
 
         AnimatedContent(
             targetState = showHomeAfterSetup,
@@ -699,196 +783,263 @@ private fun KumkumLauncherApp(
                         }
                     }
 
-                    // Home layer: scales to 0.96 and dims gently behind drawer
+                    // Home + Drawer layer: scales softly to 0.92 behind modal sheets (DESIGN.md)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(
-                                if (!isEditing && !hasAnyOverlay) {
-                                    Modifier.pointerInput(screenHeightPx) {
-                                        var lastVelocity = 0f
-                                        detectVerticalDragGestures(
-                                            onDragEnd = { settleDrawer(lastVelocity) },
-                                            onDragCancel = { settleDrawer(0f) },
-                                            onVerticalDrag = { _, dragAmount ->
-                                                lastVelocity = dragAmount * 60f
-                                                val next = (drawerProgress.value - dragAmount / dragThresholdPx)
-                                                    .coerceIn(0f, 1f)
-                                                scope.launch { drawerProgress.snapTo(next) }
-                                            }
-                                        )
-                                    }
-                                } else {
-                                    Modifier
-                                }
-                            )
                             .graphicsLayer {
-                                val p = drawerProgress.value
-                                val homeScale = 1f - (0.04f * p)
-                                scaleX = homeScale
-                                scaleY = homeScale
+                                scaleX = sheetBehindScale
+                                scaleY = sheetBehindScale
                             }
                     ) {
-                        HomeScreen(
-                            nowMillis = nowMillis,
-                            activeReminders = activeReminders,
-                            activeVanshMessage = activeVanshMessage,
-                            hasMusicAccess = hasMusicAccess,
-                            todayMusicMinutes = todayMusicMinutes,
-                            layout = layoutState,
-                            appsByKey = appsByKey,
-                            appRepository = appRepository,
-                            appWidgetHost = appWidgetHost,
-                            appWidgetManager = appWidgetManager,
-                            activePackPackage = prefs.selectedIconPack,
-                            customIcons = prefs.customIcons,
-                            todos = prefs.todoTasks,
-                            iconVersion = iconVersion,
-                            isEditing = isEditing,
-                            onEnterEditMode = {
-                                if (!hasAnyOverlay && drawerProgress.value <= 0.02f) {
-                                    isEditing = true
-                                }
-                            },
-                            onExitEditMode = { isEditing = false },
-                            onOpenAddWidget = { showWidgetPicker = true },
-                            onOpenCustomise = { settingsTab = SettingsTab.ICON_PACKS },
-                            onOpenImportantDays = { settingsTab = SettingsTab.IMPORTANT_DAYS },
-                            onOpenWallpaperPicker = {
-                                val opened = LauncherHelper.openWallpaperPicker(
-                                    context,
-                                    context.getString(R.string.wallpaper_picker_title)
-                                )
-                                if (!opened) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.wallpaper_picker_error),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            onOpenEditPages = { showEditPages = true },
-                            onMusicPillClick = {
-                                if (hasMusicAccess) {
-                                    showMusicDetail = true
-                                } else {
-                                    settingsTab = SettingsTab.MUSIC_MINUTES
-                                }
-                            },
-                            onVanshMessageTap = {
-                                if (!VanshMessageProcessor.openHamaraKhat(context)) {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.vansh_hamara_khat_missing),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            },
-                            onVanshMessageDismiss = { messageId ->
-                                if (prefs.vanshMessage?.id == messageId) {
-                                    scope.launch { preferencesStore.saveVanshMessage(null) }
-                                }
-                            },
-                            onAppClick = launchApp,
-                            onAppLongClick = { app ->
-                                if (!isEditing) menuApp = app
-                            },
-                            onRemoveFromHome = { key ->
-                                persistLayout(HomeLayoutManager.removeFromHome(layoutState, key))
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.toast_removed_from_home),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            onMoveIconToGridSlot = { draggedKey, targetPage, targetSlot, pageSize ->
-                                persistLayout(
-                                    HomeLayoutManager.moveIconToGridSlot(
-                                        state = layoutState,
-                                        draggedKey = draggedKey,
-                                        targetPageIndex = targetPage,
-                                        targetSlotIndex = targetSlot,
-                                        pageSize = pageSize
-                                    )
-                                )
-                            },
-                            onDropIconOntoDockSlot = { draggedKey, targetSlot ->
-                                persistLayout(
-                                    HomeLayoutManager.dropIconOntoDockSlot(
-                                        state = layoutState,
-                                        draggedKey = draggedKey,
-                                        targetDockSlot = targetSlot
-                                    )
-                                )
-                            },
-                            onToggleTodo = onToggleTodo,
-                            onDeleteTodo = onDeleteTodo,
-                            onOpenAddTodo = { showAddTodoDialog = true },
-                            onRemoveWidget = { widget ->
-                                if (widget.kind == WidgetKind.APP_WIDGET) {
-                                    deleteWidgetIdSafely(widget.appWidgetId)
-                                }
-                                persistLayout(HomeLayoutManager.removeWidget(layoutState, widget.id))
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.widget_removed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            onResizeWidget = { widgetId, newCol, newRow ->
-                                persistLayout(
-                                    HomeLayoutManager.resizeWidget(layoutState, widgetId, newCol, newRow)
-                                )
-                            },
-                            onPageSizeChanged = { newSize -> gridPageSize = newSize },
-                            onCurrentPageChanged = { pageIdx -> currentHomePageIndex = pageIdx }
-                        )
-                    }
-
-                    // Dim scrim behind drawer
-                    if (drawerProgress.value > 0.001f) {
+                        // Home layer: scales to 0.96 and dims gently behind drawer
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { alpha = drawerProgress.value * 0.42f }
-                                .background(KumkumColors.DrawerScrim)
-                        )
-                    }
-
-                    // App Drawer
-                    if (drawerProgress.value > 0.001f) {
-                        val drawerDragVelocity = remember { floatArrayOf(0f) }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
+                                .then(
+                                    if (!isEditing && !hasAnyOverlay) {
+                                        Modifier.pointerInput(screenHeightPx) {
+                                            var lastVelocity = 0f
+                                            detectVerticalDragGestures(
+                                                onDragEnd = { settleDrawer(lastVelocity) },
+                                                onDragCancel = { settleDrawer(0f) },
+                                                onVerticalDrag = { _, dragAmount ->
+                                                    lastVelocity = dragAmount * 60f
+                                                    val next = (drawerProgress.value - dragAmount / dragThresholdPx)
+                                                        .coerceIn(0f, 1f)
+                                                    scope.launch { drawerProgress.snapTo(next) }
+                                                }
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .graphicsLayer {
-                                    translationY = (1f - drawerProgress.value) * screenHeightPx
+                                    val p = drawerProgress.value
+                                    val homeScale = 1f - (0.04f * p)
+                                    scaleX = homeScale
+                                    scaleY = homeScale
                                 }
                         ) {
-                            AppDrawer(
-                                allApps = allApps,
-                                isLoadingApps = isLoadingApps,
-                                searchQuery = searchQuery,
+                            HomeScreen(
+                                nowMillis = nowMillis,
+                                activeReminders = activeReminders,
+                                activeVanshMessage = activeVanshMessage,
+                                hasMusicAccess = hasMusicAccess,
+                                todayMusicMinutes = todayMusicMinutes,
+                                isStudying = isStudying,
+                                studyRemainingMinutes = studyRemainingMinutes,
+                                studyProgressFraction = studyProgressFraction,
+                                showStudyCelebration = showStudyCelebration,
+                                todayStudyMinutes = todayStudyMinutes,
+                                layout = layoutState,
+                                appsByKey = appsByKey,
                                 appRepository = appRepository,
+                                appWidgetHost = appWidgetHost,
+                                appWidgetManager = appWidgetManager,
                                 activePackPackage = prefs.selectedIconPack,
                                 customIcons = prefs.customIcons,
+                                todos = prefs.todoTasks,
                                 iconVersion = iconVersion,
-                                onSearchQueryChange = { searchQuery = it },
+                                isEditing = isEditing,
+                                onEnterEditMode = {
+                                    if (!hasAnyOverlay && !isStudying && drawerProgress.value <= 0.02f) {
+                                        isEditing = true
+                                    }
+                                },
+                                onExitEditMode = { isEditing = false },
+                                onOpenAddWidget = { showWidgetPicker = true },
+                                onOpenCustomise = { settingsTab = SettingsTab.ICON_PACKS },
+                                onOpenImportantDays = { settingsTab = SettingsTab.IMPORTANT_DAYS },
+                                onOpenWallpaperPicker = {
+                                    val opened = LauncherHelper.openWallpaperPicker(
+                                        context,
+                                        context.getString(R.string.wallpaper_picker_title)
+                                    )
+                                    if (!opened) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.wallpaper_picker_error),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onOpenEditPages = { showEditPages = true },
+                                onMusicPillClick = {
+                                    if (hasMusicAccess) {
+                                        showMusicDetail = true
+                                    } else {
+                                        settingsTab = SettingsTab.MUSIC_MINUTES
+                                    }
+                                },
+                                onStartStudy = {
+                                    val startNow = System.currentTimeMillis()
+                                    isEditing = false
+                                    val endAt = startNow + StudyTimerLogic.SESSION_DURATION_MS
+                                    scope.launch {
+                                        preferencesStore.updateStudyData { current ->
+                                            StudyTimerLogic.startSession(current, startNow)
+                                        }
+                                    }
+                                    nowMillis = startNow
+                                    StudyAlarmScheduler.scheduleCompletion(context, endAt)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.study_started_toast),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onEndStudyEarly = {
+                                    val stopNow = System.currentTimeMillis()
+                                    StudyAlarmScheduler.cancel(context)
+                                    scope.launch {
+                                        preferencesStore.updateStudyData { current ->
+                                            StudyTimerLogic.endEarly(current, stopNow)
+                                        }
+                                    }
+                                    nowMillis = stopNow
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.study_ended_early_toast),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onDismissStudyCelebration = {
+                                    scope.launch {
+                                        preferencesStore.updateStudyData { current ->
+                                            StudyTimerLogic.acknowledgeCelebration(current)
+                                        }
+                                    }
+                                },
+                                onStudyBlockedTap = showStudyBlockedToast,
+                                onVanshMessageTap = {
+                                    if (!VanshMessageProcessor.openHamaraKhat(context)) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.vansh_hamara_khat_missing),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                onVanshMessageDismiss = { messageId ->
+                                    if (prefs.vanshMessage?.id == messageId) {
+                                        scope.launch { preferencesStore.saveVanshMessage(null) }
+                                    }
+                                },
                                 onAppClick = launchApp,
-                                onAppLongClick = { app -> menuApp = app },
-                                onDragDelta = { dragY ->
-                                    drawerDragVelocity[0] = dragY * 60f
-                                    val next = (drawerProgress.value - dragY / dragThresholdPx)
-                                        .coerceIn(0f, 1f)
-                                    scope.launch { drawerProgress.snapTo(next) }
+                                onAppLongClick = { app ->
+                                    if (!isEditing && !isStudying) menuApp = app
                                 },
-                                onDragEnd = { velocityY ->
-                                    val effectiveVelocity =
-                                        if (velocityY != 0f) velocityY else drawerDragVelocity[0]
-                                    drawerDragVelocity[0] = 0f
-                                    settleDrawer(effectiveVelocity)
+                                onRemoveFromHome = { key ->
+                                    persistLayout(HomeLayoutManager.removeFromHome(layoutState, key))
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.toast_removed_from_home),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 },
-                                onDismiss = closeDrawer
+                                onMoveIconToGridSlot = { draggedKey, targetPage, targetSlot, pageSize ->
+                                    persistLayout(
+                                        HomeLayoutManager.moveIconToGridSlot(
+                                            state = layoutState,
+                                            draggedKey = draggedKey,
+                                            targetPageIndex = targetPage,
+                                            targetSlotIndex = targetSlot,
+                                            pageSize = pageSize
+                                        )
+                                    )
+                                },
+                                onDropIconOntoDockSlot = { draggedKey, targetSlot ->
+                                    persistLayout(
+                                        HomeLayoutManager.dropIconOntoDockSlot(
+                                            state = layoutState,
+                                            draggedKey = draggedKey,
+                                            targetDockSlot = targetSlot
+                                        )
+                                    )
+                                },
+                                onToggleTodo = onToggleTodo,
+                                onDeleteTodo = onDeleteTodo,
+                                onOpenAddTodo = { showAddTodoDialog = true },
+                                onRemoveWidget = { widget ->
+                                    if (widget.kind == WidgetKind.APP_WIDGET) {
+                                        deleteWidgetIdSafely(widget.appWidgetId)
+                                    }
+                                    persistLayout(HomeLayoutManager.removeWidget(layoutState, widget.id))
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.widget_removed),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
+                                onResizeWidget = { widgetId, newCol, newRow ->
+                                    persistLayout(
+                                        HomeLayoutManager.resizeWidget(layoutState, widgetId, newCol, newRow)
+                                    )
+                                },
+                                onPageSizeChanged = { newSize -> gridPageSize = newSize },
+                                onCurrentPageChanged = { pageIdx -> currentHomePageIndex = pageIdx }
+                            )
+                        }
+
+                        // Dim scrim behind drawer
+                        if (drawerProgress.value > 0.001f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = drawerProgress.value * 0.42f }
+                                    .background(KumkumColors.DrawerScrim)
+                            )
+                        }
+
+                        // App Drawer
+                        if (drawerProgress.value > 0.001f) {
+                            val drawerDragVelocity = remember { floatArrayOf(0f) }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        translationY = (1f - drawerProgress.value) * screenHeightPx
+                                    }
+                            ) {
+                                AppDrawer(
+                                    allApps = allApps,
+                                    isLoadingApps = isLoadingApps,
+                                    searchQuery = searchQuery,
+                                    appRepository = appRepository,
+                                    activePackPackage = prefs.selectedIconPack,
+                                    customIcons = prefs.customIcons,
+                                    iconVersion = iconVersion,
+                                    dimForStudy = isStudying,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    onAppClick = launchApp,
+                                    onAppLongClick = { app ->
+                                        if (!isStudying) menuApp = app
+                                    },
+                                    onDragDelta = { dragY ->
+                                        drawerDragVelocity[0] = dragY * 60f
+                                        val next = (drawerProgress.value - dragY / dragThresholdPx)
+                                            .coerceIn(0f, 1f)
+                                        scope.launch { drawerProgress.snapTo(next) }
+                                    },
+                                    onDragEnd = { velocityY ->
+                                        val effectiveVelocity =
+                                            if (velocityY != 0f) velocityY else drawerDragVelocity[0]
+                                        drawerDragVelocity[0] = 0f
+                                        settleDrawer(effectiveVelocity)
+                                    },
+                                    onDismiss = closeDrawer
+                                )
+                            }
+                        }
+
+                        if (sheetBehindDim > 0.001f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = sheetBehindDim }
+                                    .background(KumkumColors.DrawerScrim)
                             )
                         }
                     }
@@ -1087,7 +1238,7 @@ private fun KumkumLauncherApp(
                         )
                     }
 
-                    // Settings / Customise hub (Icon Packs | To Do | Music Minutes | Important Days | From Vansh)
+                    // Settings / Customise hub (Icon Packs | To Do | Music Minutes | Study | Important Days | From Vansh)
                     AnimatedVisibility(
                         visible = settingsTab != null,
                         enter = fadeIn(tween(180)),
@@ -1101,6 +1252,7 @@ private fun KumkumLauncherApp(
                             todos = prefs.todoTasks,
                             importantDays = prefs.importantDays,
                             musicData = prefs.musicData,
+                            studyData = prefs.studyData,
                             hasNotificationAccess = hasMusicAccess,
                             vanshSenderAccount = prefs.vanshSenderAccount,
                             nowMillis = nowMillis,

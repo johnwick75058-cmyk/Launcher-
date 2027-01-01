@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,7 +47,7 @@ import com.kumkum.home.ui.theme.KumkumColors
 
 /**
  * Pink glass long-press context menu for any icon (home, dock, or drawer).
- * Follows concentric corners: 24dp outer - 6dp padding - 1dp border = 17dp inner rows.
+ * Follows concentric corners: 24dp outer - 8dp padding - 1dp border = 15dp inner rows.
  */
 @Composable
 fun IconActionMenuOverlay(
@@ -195,6 +196,7 @@ private fun MenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(rowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),

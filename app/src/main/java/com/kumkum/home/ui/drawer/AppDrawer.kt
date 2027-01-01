@@ -79,6 +79,7 @@ fun AppDrawer(
     activePackPackage: String,
     customIcons: Map<String, CustomIconSpec>,
     iconVersion: Int,
+    dimForStudy: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry) -> Unit,
@@ -333,6 +334,7 @@ fun AppDrawer(
                                         iconVersion = iconVersion,
                                         iconSize = iconSize,
                                         showLabel = true,
+                                        dimForStudy = dimForStudy,
                                         onClick = { tapped ->
                                             focusManager.clearFocus()
                                             onAppClick(tapped)

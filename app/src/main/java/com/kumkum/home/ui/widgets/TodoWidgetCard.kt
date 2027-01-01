@@ -119,8 +119,8 @@ fun TodoWidgetCard(
             ) {
                 HeartGlyph(
                     filledFraction = 1f,
-                    fillColor = Color(0xFFFF6D9E),
-                    strokeColor = Color.White,
+                    fillColor = KumkumColors.AccentHeartPink,
+                    strokeColor = KumkumColors.SoftWhite,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -130,7 +130,7 @@ fun TodoWidgetCard(
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = if (isWide) 16.sp else 14.sp,
-                        color = Color.White
+                        color = KumkumColors.SoftWhite
                     )
                 )
                 if (isWide && remaining > 0) {
@@ -146,8 +146,9 @@ fun TodoWidgetCard(
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 11.sp,
-                                color = Color.White
+                                fontSize = 12.sp,
+                                fontFeatureSettings = "tnum",
+                                color = KumkumColors.SoftWhite
                             )
                         )
                     }
@@ -156,19 +157,26 @@ fun TodoWidgetCard(
                 val addCd = stringResource(R.string.cd_add_todo)
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.26f))
-                        .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                         .then(if (interactive) Modifier.clickable(onClick = onAddClick) else Modifier)
                         .semantics { contentDescription = addCd },
                     contentAlignment = Alignment.Center
                 ) {
-                    PlusVectorIcon(Color.White, Modifier.size(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.26f))
+                            .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        PlusVectorIcon(KumkumColors.SoftWhite, Modifier.size(14.dp))
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (tasks.isEmpty()) {
                 Box(
@@ -182,9 +190,9 @@ fun TodoWidgetCard(
                         textAlign = TextAlign.Center,
                         style = TextStyle(
                             fontFamily = FontFamily.SansSerif,
-                            fontSize = if (isWide) 13.sp else 12.sp,
-                            lineHeight = 17.sp,
-                            color = Color.White.copy(alpha = 0.85f)
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            color = KumkumColors.SoftWhite.copy(alpha = 0.85f)
                         ),
                         modifier = Modifier.padding(horizontal = 6.dp)
                     )

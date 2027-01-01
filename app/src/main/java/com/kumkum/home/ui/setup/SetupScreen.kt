@@ -319,7 +319,7 @@ private fun SetupMorphButton(
             checkProgress.snapTo(0f)
             checkProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
             )
         } else {
             checkProgress.snapTo(0f)

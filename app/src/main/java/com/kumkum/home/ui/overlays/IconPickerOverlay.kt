@@ -162,7 +162,7 @@ fun IconPickerOverlay(
                             overflow = TextOverflow.Ellipsis,
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 color = KumkumColors.TextSecondary.copy(alpha = 0.85f)
                             )
                         )
@@ -171,7 +171,7 @@ fun IconPickerOverlay(
                     val closeShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(closeShape)
                             .background(Color.White.copy(alpha = 0.16f))
                             .border(1.dp, Color.White.copy(alpha = 0.28f), closeShape)
@@ -194,9 +194,9 @@ fun IconPickerOverlay(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(buttonShape)
-                            .background(Color.White)
+                            .background(KumkumColors.SoftWhite)
                             .clickable(onClick = onChooseFromGallery)
                             .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -211,7 +211,7 @@ fun IconPickerOverlay(
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 color = KumkumColors.ButtonPrimaryText
                             )
                         )
@@ -220,7 +220,7 @@ fun IconPickerOverlay(
                     if (hasCustomOverride) {
                         Row(
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .clip(buttonShape)
                                 .background(Color.White.copy(alpha = 0.16f))
                                 .border(1.dp, Color.White.copy(alpha = 0.30f), buttonShape)
@@ -236,8 +236,8 @@ fun IconPickerOverlay(
                                 style = TextStyle(
                                     fontFamily = FontFamily.SansSerif,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    color = Color.White
+                                    fontSize = 14.sp,
+                                    color = KumkumColors.SoftWhite
                                 )
                             )
                         }

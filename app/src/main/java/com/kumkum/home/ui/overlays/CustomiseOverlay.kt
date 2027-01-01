@@ -324,7 +324,7 @@ fun CustomiseOverlay(
                                     .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                PlusVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(14.dp))
+                                PlusVectorIcon(KumkumColors.TextOnLightGlass, Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = stringResource(R.string.todo_add_button),
@@ -332,7 +332,7 @@ fun CustomiseOverlay(
                                         fontFamily = FontFamily.SansSerif,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.sp,
-                                        color = KumkumColors.ButtonPrimaryText
+                                        color = KumkumColors.TextOnLightGlass
                                     )
                                 )
                             }
@@ -508,7 +508,7 @@ private fun MusicMinutesSettingsTab(
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = if (hasAccess) Color.White else KumkumColors.ButtonPrimaryText
+                    color = if (hasAccess) Color.White else KumkumColors.TextOnLightGlass
                 )
             )
         }
@@ -658,7 +658,7 @@ private fun VanshSettingsTab(
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = KumkumColors.ButtonPrimaryText
+                    color = KumkumColors.TextOnLightGlass
                 )
             )
         }
@@ -688,7 +688,7 @@ private fun SettingsSegmentPill(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 fontSize = 14.sp,
-                color = if (selected) KumkumColors.ButtonPrimaryText else Color.White.copy(alpha = 0.88f)
+                color = if (selected) KumkumColors.TextOnLightGlass else Color.White.copy(alpha = 0.88f)
             )
         )
     }
@@ -759,7 +759,7 @@ private fun IconPackOptionRow(
                     .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
-                CheckVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(16.dp))
+                CheckVectorIcon(KumkumColors.TextOnLightGlass, Modifier.size(16.dp))
             }
         }
     }

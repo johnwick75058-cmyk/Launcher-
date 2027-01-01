@@ -106,7 +106,7 @@ fun ImportantDaysTabContent(
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PlusVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(14.dp))
+                PlusVectorIcon(KumkumColors.TextOnLightGlass, Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = stringResource(R.string.days_add_button),
@@ -114,7 +114,7 @@ fun ImportantDaysTabContent(
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
-                        color = KumkumColors.ButtonPrimaryText
+                        color = KumkumColors.TextOnLightGlass
                     )
                 )
             }
@@ -420,7 +420,7 @@ private fun ImportantDayEditorCard(
                     contentAlignment = Alignment.Center
                 ) {
                     if (notifyEnabled) {
-                        CheckVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(13.dp))
+                        CheckVectorIcon(KumkumColors.TextOnLightGlass, Modifier.size(13.dp))
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -485,7 +485,7 @@ private fun ImportantDayEditorCard(
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
-                            color = KumkumColors.ButtonPrimaryText
+                            color = KumkumColors.TextOnLightGlass
                         )
                     )
                 }
@@ -578,7 +578,7 @@ fun NotificationRationaleOverlay(
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
-                                color = KumkumColors.ButtonPrimaryText
+                                color = KumkumColors.TextOnLightGlass
                             )
                         )
                     }

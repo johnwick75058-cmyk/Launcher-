@@ -56,10 +56,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kumkum.home.data.AppCategory
+import com.kumkum.home.data.AppLibraryCategorizer
+import com.kumkum.home.data.AppLibrarySection
 import com.kumkum.home.data.AppRepository
 import com.kumkum.home.data.HomeLayoutManager
 import com.kumkum.home.data.ImportantDayLogic
@@ -83,6 +87,7 @@ import com.kumkum.home.ui.components.MusicMinutesDetailOverlay
 import com.kumkum.home.ui.components.ShootingStarsSky
 import com.kumkum.home.ui.drawer.AppDrawer
 import com.kumkum.home.ui.home.HomeScreen
+import com.kumkum.home.ui.library.AppLibraryCategorySheet
 import com.kumkum.home.ui.overlays.CustomiseOverlay
 import com.kumkum.home.ui.overlays.EditPagesOverlay
 import com.kumkum.home.ui.overlays.IconActionMenuOverlay
@@ -95,9 +100,11 @@ import com.kumkum.home.ui.theme.KumkumHomeTheme
 import com.kumkum.home.ui.widgets.AddTodoDialogOverlay
 import com.kumkum.home.ui.widgets.WidgetPickerOverlay
 import com.kumkum.home.vansh.VanshMessageProcessor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 private const val APPWIDGET_HOST_ID = 1024
@@ -236,8 +243,34 @@ private fun KumkumLauncherApp(
     var layoutState by remember { mutableStateOf(LauncherLayoutState()) }
     var gridPageSize by remember { mutableIntStateOf(12) }
     var currentHomePageIndex by remember { mutableIntStateOf(0) }
-    var isLoadingApps by remember { mutableStateOf(true) }
     var iconVersion by remember { mutableIntStateOf(0) }
+    var uniformTileSize by remember { mutableStateOf(58.dp) }
+    var isPaging by remember { mutableStateOf(false) }
+
+    // App Library & Spotlight state
+    var librarySearchQuery by remember { mutableStateOf("") }
+    var openLibraryCategory by remember { mutableStateOf<AppLibrarySection?>(null) }
+    var librarySections by remember { mutableStateOf<List<AppLibrarySection>>(emptyList()) }
+
+    LaunchedEffect(allApps, prefs.appLaunchCounts) {
+        if (allApps.isNotEmpty()) {
+            librarySections = withContext(Dispatchers.Default) {
+                AppLibraryCategorizer.buildSections(allApps, prefs.appLaunchCounts)
+            }
+        }
+    }
+
+    val suggestedApps = remember(librarySections, allApps) {
+        librarySections.firstOrNull { it.category == AppCategory.SUGGESTIONS }?.apps
+            ?: allApps.take(4)
+    }
+
+    // Pre-decode and cache all icons once off the UI thread so paging never decodes bitmaps
+    LaunchedEffect(allApps, prefs.selectedIconPack, prefs.customIcons, iconVersion) {
+        if (allApps.isNotEmpty()) {
+            appRepository.preloadIcons(allApps, prefs.selectedIconPack, prefs.customIcons)
+        }
+    }
 
     // UI overlay states
     var isEditing by remember { mutableStateOf(false) }
@@ -473,7 +506,6 @@ private fun KumkumLauncherApp(
         } else if (reconciledStudy.activeEndsAtMillis != null) {
             StudyAlarmScheduler.scheduleCompletion(context, reconciledStudy.activeEndsAtMillis)
         }
-        isLoadingApps = false
     }
 
     LaunchedEffect(Unit) {
@@ -580,6 +612,8 @@ private fun KumkumLauncherApp(
         if (homePressCounter > 0) {
             focusManager.clearFocus()
             searchQuery = ""
+            librarySearchQuery = ""
+            openLibraryCategory = null
             menuApp = null
             pickerApp = null
             settingsTab = null
@@ -607,7 +641,9 @@ private fun KumkumLauncherApp(
             showStudyBlockedToast()
         } else {
             val launched = LauncherHelper.launchApp(context, app)
-            if (!launched) {
+            if (launched) {
+                scope.launch { preferencesStore.incrementAppLaunchCount(app.componentKey) }
+            } else {
                 Toast.makeText(
                     context,
                     context.getString(R.string.app_launch_error),
@@ -678,25 +714,27 @@ private fun KumkumLauncherApp(
 
     val showNotifRationale = pendingNotifCallback != null && !prefs.askedNotificationPermission
     val hasAnyOverlay = menuApp != null || pickerApp != null || settingsTab != null ||
-        showEditPages || showWidgetPicker || showAddTodoDialog || showMusicDetail || showNotifRationale
+        showEditPages || showWidgetPicker || showAddTodoDialog || showMusicDetail ||
+        showNotifRationale || openLibraryCategory != null
 
-    // DESIGN.md: sheets scale the behind-screen softly to 0.92 with subtle dim
+    // DESIGN.md: sheets scale the behind-screen softly to 0.92 with subtle dim (spring ~300ms)
     val sheetBehindScale by animateFloatAsState(
         targetValue = if (hasAnyOverlay) 0.92f else 1f,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
         label = "sheetBehindScale"
     )
     val sheetBehindDim by animateFloatAsState(
-        targetValue = if (hasAnyOverlay) 0.22f else 0f,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        targetValue = if (hasAnyOverlay) 0.24f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "sheetBehindDim"
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Shared battery-friendly pink sky + static stars + lifecycle-aware shooting stars
+        // Single-Canvas sky + stars + shooting stars (paused on screen off, background, or page swipe)
         ShootingStarsSky(
             modifier = Modifier.fillMaxSize(),
-            studyMode = isStudying
+            studyMode = isStudying,
+            isPaging = isPaging
         )
 
         AnimatedContent(
@@ -737,6 +775,7 @@ private fun KumkumLauncherApp(
                         showMusicDetail -> showMusicDetail = false
                         pickerApp != null -> pickerApp = null
                         menuApp != null -> menuApp = null
+                        openLibraryCategory != null -> openLibraryCategory = null
                         showWidgetPicker -> showWidgetPicker = false
                         settingsTab != null -> settingsTab = null
                         showEditPages -> showEditPages = false
@@ -834,7 +873,12 @@ private fun KumkumLauncherApp(
                                 showStudyCelebration = showStudyCelebration,
                                 todayStudyMinutes = todayStudyMinutes,
                                 layout = layoutState,
+                                allApps = allApps,
                                 appsByKey = appsByKey,
+                                librarySections = librarySections,
+                                librarySearchQuery = librarySearchQuery,
+                                onLibrarySearchQueryChange = { librarySearchQuery = it },
+                                onOpenLibraryCategory = { section -> openLibraryCategory = section },
                                 appRepository = appRepository,
                                 appWidgetHost = appWidgetHost,
                                 appWidgetManager = appWidgetManager,
@@ -979,21 +1023,23 @@ private fun KumkumLauncherApp(
                                     )
                                 },
                                 onPageSizeChanged = { newSize -> gridPageSize = newSize },
-                                onCurrentPageChanged = { pageIdx -> currentHomePageIndex = pageIdx }
+                                onCurrentPageChanged = { pageIdx -> currentHomePageIndex = pageIdx },
+                                onPagingStateChanged = { scrolling -> isPaging = scrolling },
+                                onTileSizeChanged = { size -> uniformTileSize = size }
                             )
                         }
 
-                        // Dim scrim behind drawer
+                        // Dim scrim behind Spotlight search
                         if (drawerProgress.value > 0.001f) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer { alpha = drawerProgress.value * 0.42f }
+                                    .graphicsLayer { alpha = drawerProgress.value * 0.44f }
                                     .background(KumkumColors.DrawerScrim)
                             )
                         }
 
-                        // App Drawer
+                        // iOS Spotlight-style Search overlay (no vertical all-apps scroll)
                         if (drawerProgress.value > 0.001f) {
                             val drawerDragVelocity = remember { floatArrayOf(0f) }
                             Box(
@@ -1005,12 +1051,13 @@ private fun KumkumLauncherApp(
                             ) {
                                 AppDrawer(
                                     allApps = allApps,
-                                    isLoadingApps = isLoadingApps,
+                                    suggestedApps = suggestedApps,
                                     searchQuery = searchQuery,
                                     appRepository = appRepository,
                                     activePackPackage = prefs.selectedIconPack,
                                     customIcons = prefs.customIcons,
                                     iconVersion = iconVersion,
+                                    tileSize = uniformTileSize,
                                     dimForStudy = isStudying,
                                     onSearchQueryChange = { searchQuery = it },
                                     onAppClick = launchApp,
@@ -1042,6 +1089,29 @@ private fun KumkumLauncherApp(
                                     .background(KumkumColors.DrawerScrim)
                             )
                         }
+                    }
+
+                    // App Library full category sheet (behind-screen scale 0.92 + dim spring 300ms)
+                    AnimatedVisibility(
+                        visible = openLibraryCategory != null,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(140))
+                    ) {
+                        val section = openLibraryCategory ?: return@AnimatedVisibility
+                        AppLibraryCategorySheet(
+                            section = section,
+                            appRepository = appRepository,
+                            activePackPackage = prefs.selectedIconPack,
+                            customIcons = prefs.customIcons,
+                            iconVersion = iconVersion,
+                            tileSize = uniformTileSize,
+                            dimForStudy = isStudying,
+                            onAppClick = launchApp,
+                            onAppLongClick = { app ->
+                                if (!isStudying) menuApp = app
+                            },
+                            onDismiss = { openLibraryCategory = null }
+                        )
                     }
 
                     // Widget Picker overlay

@@ -1,12 +1,12 @@
-# Kumkum Home — Version 5
+# Kumkum Home — Version 6
 
 A light, fast, private, and safe personal Android home-screen launcher built with Kotlin and Jetpack Compose.
 
 - **No ads, no tracking, no background polling, no wake locks, no constant background services.**
-- **Consistent visual system**: built strictly around [DESIGN.md](DESIGN.md) (`#8E2A4E` deep rose, `#F7C8D8` blush pink, `#FFF7FA` soft white, `#E91E63` accent heart pink on small actions only, concentric corners with `inner >= outer / 2`, `4dp` grid, `>= 48dp` touch targets, `14sp+` body text, tabular numerals, and motion strictly `<= 400ms` except shooting stars `900ms` and reminder rim pulse `2s`).
-- **Privacy first**: Music Minutes and Study Timer stay entirely on the phone. Big Message lock-screen notifications show only `"A message from Vansh"` — never message text.
+- **Consistent iPhone-inspired visual system**: built strictly around [DESIGN.md](DESIGN.md) (`#7A1E42` deep rose → `#F9D3E0` blush 60% sky, `#FFF0F5` at 22% + `1dp` `#FFFFFF55` 30% static frosted glass, `#E91E63` 10% accent heart pink, `50dp`/`25dp` iOS pill buttons, `28dp` menus/sheets/cards, `32dp` App Library cards, `36dp` dock, concentric corners with `inner >= outer / 2`).
+- **Privacy first**: Music Minutes, Study Timer, and App Library launch suggestions stay entirely on the phone. Big Message lock-screen notifications show only `"A message from Vansh"` — never message text.
 - **Safe to remove**: Uninstalling returns your phone immediately to its previous launcher.
-- **English (India)** UI, **portrait only**, **Android 8.0 (API 26)+** (`RenderEffect` blur on Android 12+ with translucent fallback below).
+- **English (India)** UI, **portrait only**, **Android 8.0 (API 26)+**.
 
 ---
 
@@ -46,6 +46,13 @@ A light, fast, private, and safe personal Android home-screen launcher built wit
 - Today's total and last 7 days breakdown saved locally in DataStore and shown in **Settings → Study**.
 - Active sessions survive screen off and phone restart via one-shot `AlarmManager.setAndAllowWhileIdle` and `RECEIVE_BOOT_COMPLETED` rescheduling (zero polling or wake locks).
 - Modal sheets scale the screen behind to **`0.92`** with a gentle dim, per [DESIGN.md](DESIGN.md).
+
+### Version 6 — iPhone Paging, App Library, Spotlight Search & 60fps Polish
+- **Horizontal paging only** (vertical app drawer scroll removed): home pages settle with a `~300ms` spring; swipe up opens **iOS Spotlight-style search** (glass search pill, top Suggestions row, instant results grid).
+- **Exact screen-fit 4-column grid**: rows are computed strictly from available height above the reserved `36dp` floating glass dock — no icon row ever clips behind the dock.
+- **App Library (final page)**: swipe left past the last home page (soft bounce back past the end). Full-width `"App Library"` search pill + 2-column `32dp` rose-glass category cards (3 large icons + `2×2` mini cluster opening a `28dp` category sheet). Auto-categorises into `Suggestions`, `Recently Added`, `Social`, `Utilities`, `Productivity & Finance`, `Photo & Video`, `Music`, `Study`, `Shopping`, `Games`, and `Other`, hiding empty sections.
+- **60fps performance pass**: pre-warmed `36 MB` icon cache (zero decode during paging), single-Canvas cached sky + shooting stars (paused on screen off, background, or page swipe), and a **static blurred backdrop snapshot** sampled by every glass surface (zero per-frame GPU blur recalculation).
+- **Screenshot & `DESIGN.md` fixes**: 60-30-10 palette (`#7A1E42` → `#F9D3E0`, `#FFF0F5` 22% glass + `1dp` `#FFFFFF55` border, `#E91E63` accent), `50dp`/`25dp` iOS pill buttons, wrap-content To Do card (max 3 tasks + `"and X more"`), Study pill with accent dot and chevron, uniform squircle tiles everywhere including dock, and `52dp` context menu rows with `#FFFFFF33` hairlines.
 
 ---
 

@@ -66,16 +66,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish GitHub Release v1
+      - name: Publish GitHub Release v6
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
-          if gh release view v1 >/dev/null 2>&1; then
-            gh release upload v1 "$APK" --clobber
+          if gh release view v6 >/dev/null 2>&1; then
+            gh release upload v6 "$APK" --clobber
           else
-            gh release create v1 "$APK" \
+            gh release create v6 "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "Kumkum Home v1" \
-              --notes "Direct download for the debug-signed Kumkum Home release APK (app-release.apk, v5.0.0 code 5)."
+              --title "Kumkum Home v6" \
+              --notes "Direct download for the debug-signed Kumkum Home Version 6 release APK (app-release.apk, v6.0.0 code 6): iPhone-style paging, App Library sections, Spotlight search, static frosted glass, and redesigned DESIGN.md polish."
           fi

@@ -202,7 +202,7 @@ fun IconPickerOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        GalleryVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(18.dp))
+                        GalleryVectorIcon(KumkumColors.TextOnLightGlass, Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.picker_choose_gallery),
@@ -212,7 +212,7 @@ fun IconPickerOverlay(
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
-                                color = KumkumColors.ButtonPrimaryText
+                                color = KumkumColors.TextOnLightGlass
                             )
                         )
                     }

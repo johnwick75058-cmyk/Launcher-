@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -86,10 +87,11 @@ fun HomeWidgetFrame(
         label = "widgetStudyAlpha"
     )
 
+    val isTodo = widget.kind == WidgetKind.TODO_SMALL || widget.kind == WidgetKind.TODO_WIDE
     Box(
         modifier = modifier
             .width(widthDp)
-            .height(heightDp)
+            .then(if (isTodo) Modifier else Modifier.height(heightDp))
             .graphicsLayer { alpha = studyAlpha }
     ) {
         when (widget.kind) {
@@ -101,7 +103,7 @@ fun HomeWidgetFrame(
                     onDeleteTask = onDeleteTodo,
                     onAddClick = onOpenAddTodo,
                     interactive = !isEditing && !dimForStudy,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 

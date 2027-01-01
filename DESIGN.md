@@ -1,91 +1,87 @@
 # Kumkum Home — Design System (`DESIGN.md`)
 
-A warm, calm, pink shooting-stars home screen designed for one person's Android phone. Every screen, menu, card, pill, and widget in Kumkum Home follows these rules exactly.
+An iPhone-inspired, calm, pink shooting-stars home screen designed for one person's Android phone. Every button, menu, card, pill, sheet, and icon tile in Kumkum Home follows these rules exactly.
 
 ---
 
-## 1. Colours
+## 1. Colour System (60 – 30 – 10)
 
-| Token | Hex | Role |
-|---|---|---|
-| Deep Rose | `#8E2A4E` | Sky zenith, rich warm backdrop, dark glass base |
-| Blush Pink | `#F7C8D8` | Sky horizon, soft translucent glass warmth |
-| Soft White | `#FFF7FA` | Primary text, borders, top rim highlights, light pills |
-| Accent Heart Pink | `#E91E63` | Small actions only (~5% of screen): heart fill, study progress accent, tiny active markers |
+| Share | Token | Value | Role |
+|---|---|---|---|
+| **60%** | Sky Gradient | Deep Rose `#7A1E42` (top) → Blush `#F9D3E0` (bottom) | Full-screen warm shooting-stars backdrop |
+| **30%** | Glass Surfaces | `#FFF0F5` at `22%` opacity + `1dp` `#FFFFFF55` border | Dock, cards, pills, menus, sheets, App Library cards |
+| **10%** | Accent Heart Pink | `#E91E63` | Small focal actions, primary CTA buttons, liquid heart fill, Study pill dot |
 
-- Warm gradient background from Deep Rose (`#8E2A4E`) at the top to Blush Pink (`#F7C8D8`) at the bottom.
-- Accent Heart Pink (`#E91E63`) is reserved strictly for small focal elements so the screen stays soft and restful.
+- **Text on dark / gradient / solid accent**: White `#FFFFFF` (with subtle shadow over sky).
+- **Text on light glass / white pills**: Deep Rose `#5C1533`.
+- **Contrast rule**: Never place pink text on a pink background.
 
 ---
 
 ## 2. Concentric Corners
 
-Every nested rounded container obeys both rules:
+Every nested rounded container obeys both invariants (verified by `ConcentricShapeTest`):
 
 ```text
 inner radius = outer radius − padding − border width
 inner radius >= outer radius / 2
 ```
 
-Mismatched edges are treated as a bug. Shared metrics live in `ui/theme/ConcentricShape.kt` and are verified by `ConcentricShapeTest`:
+Mismatched inner/outer corners are treated as a bug. Shared constants live in `ui/theme/ConcentricShape.kt`:
 
 | Surface | Outer | Padding | Border | Inner |
 |---|---|---|---|---|
-| Floating Dock | `28dp` | `12dp` | `1dp` | `15dp` (`>= 14dp`) |
-| App Drawer → Search Pill | `40dp` | `16dp` | `1dp` | `23dp` (`>= 20dp`) |
-| Search Pill → Clear Chip | `23dp` | `4dp` | `1dp` | `18dp` (`>= 11.5dp`) |
-| Setup Card | `32dp` | `12dp` | `1dp` | `19dp` (`>= 16dp`) |
-| Setup Button Inner Rim | `19dp` | `4dp` | `1dp` | `14dp` (`>= 9.5dp`) |
-| Icon Context Menu | `24dp` | `8dp` | `1dp` | `15dp` (`>= 12dp`) |
+| Floating Dock | `36dp` | `12dp` | `1dp` | `23dp` (`>= 18dp`) |
+| Menus & Sheets | `28dp` | `8dp` / `12dp` | `1dp` | `19dp` / `15dp` (`>= 14dp`) |
+| Cards (To Do, Reminders, Big Message, Study) | `28dp` | `16dp` | `1dp` | `14dp` (floored to `>= 14dp`) |
+| App Library Category Card | `32dp` | `12dp` | `1dp` | `19dp` (`>= 16dp`) |
+| App Library Mini Cluster → Mini Tile | `16dp` | `4dp` | `1dp` | `11dp` (`>= 8dp`) |
+| Pill Buttons & Search Pills | `25dp` (`50dp` h) | `4dp` | `1dp` | `20dp` (`>= 12.5dp`) |
+| Setup Card | `28dp` | `12dp` | `1dp` | `15dp` (`>= 14dp`) |
 | Edit Mode Menu | `28dp` | `8dp` | `1dp` | `19dp` (`>= 14dp`) |
-| Modal Sheets (Settings, Pickers, Music, Pages) | `32dp` | `12dp` | `1dp` | `19dp` (`>= 16dp`) |
-| Modal Sheet Inner Badge | `19dp` | `4dp` | `1dp` | `14dp` (`>= 9.5dp`) |
-| Widget Cards & To Do Rows | `24dp` | `8dp` | `1dp` | `15dp` (`>= 12dp`) |
-| Reminder / Vansh / Celebration Card | `28dp` | `12dp` | `1dp` | `15dp` (`>= 14dp`) |
 
 ---
 
-## 3. Spacing, Grid & Touch Targets
+## 3. Buttons, Menus, Sheets & Cards
 
-- **4dp spacing grid**: `4dp`, `8dp`, `12dp`, `16dp`, `20dp`, `24dp`, `32dp` (defined in `Spacing`).
-- **4-column icon grid**: Equal icon tile sizes per screen width, strictly **one-line** labels with soft shadow.
-- **Touch targets**: Every interactive button, pill, close icon, tab, and badge has at least a **`48dp`** hit target.
+- **iOS Pill Buttons**: Height `50dp`, radius `25dp`, soft shadow, centred `16sp` Medium label.
+  - Primary: solid Accent Heart Pink `#E91E63`, White `#FFFFFF` text.
+  - Glass: `#FFF0F5` at `22%` opacity, `1dp` `#FFFFFF55` border, White `#FFFFFF` text (or Deep Rose `#5C1533` on solid light pills).
+  - Press state: scale `0.96` in `90ms`, spring back. Disabled: `40%` opacity.
+- **Menus & Sheets**: Radius `28dp`, glass fill, concentric corners. Menu rows `52dp` tall, `22dp` icons, `16sp` labels, hairline separators `#FFFFFF33`.
+- **Cards (To Do, Reminders, Big Message)**: Radius `28dp`, padding `16dp`, height wraps content — no tall empty cards. To Do shows at most **3 tasks** plus an `"and X more"` line.
+- **Spacing & Margins**: `4dp` spacing grid (`4`, `8`, `12`, `16`, `20`, `24`, `32`), screen side margin **`20dp`**, touch targets at least **`48dp`**.
 
 ---
 
-## 4. Typography
+## 4. Icon Tiles & Typography
 
-- **One font family**: `FontFamily.SansSerif` across the entire app (clean system rendering, zero bundled font bloat).
-- **Clock**: Thin (`FontWeight.Thin`), large (`76sp` normal / `52sp` compact).
-- **Body text**: At least **`14sp`** everywhere.
-- **Big message from Vansh**: **`34sp`** (`lineHeight 40sp`).
-- **Tabular numbers**: All clocks, countdown rings, music minutes, and study totals use `fontFeatureSettings = "tnum"` so digits never jump horizontally.
+- **Icon tiles**: Uniform equal size across home pages, dock, App Library, and Spotlight search. iOS squircle corner `~22%` of tile size (`iconCornerRadius(tileSize)`). Home/sheet labels: `12sp` White, one line, soft shadow.
+- **Dock**: Pill radius `36dp`, padding `12dp`, concentric inner corners; dock icons match home icon tile size.
+- **Font**: One family (`FontFamily.SansSerif`). Large thin clock (`76sp` normal / `54sp` compact) with **tabular numerals** (`fontFeatureSettings = "tnum"`). Category card labels `14sp` White centred. Big message from Vansh `34sp`. Body copy `>= 14sp`.
 
 ---
 
 ## 5. Motion (Named With Numbers — Nothing Else)
 
-Every transition is interruptible (grabbing mid-animation follows the finger). No animation runs longer than **`400ms`** except shooting stars (`900ms`) and the Important Day rim pulse (`2000ms`).
+Everything is interruptible (grabbing mid-animation follows the finger). No animation exceeds `400ms` except shooting stars (`900ms`) and the Important Day rim pulse (`2000ms`).
 
 | Interaction | Spec |
 |---|---|
-| **Icon press** | Scale to `0.92` in `90ms`, spring back on release |
-| **App drawer** | Spring `~300ms` (`damping 0.85, stiffness 420`), home scales to `0.96` and dims |
-| **Page swipe** | Finger-tracked spring `~300ms`, sliding-pill page dots |
-| **Skeleton placeholder** | Exact card/tile shape, crossfade `200ms` while icons/widgets load |
-| **Number roll** | Only changed digits roll vertically, `250ms` |
-| **Liquid heart fill** | Bottom-to-top rising wave fill (`280ms`) + one soft bounce (`120ms`) |
-| **Sheet open** | Behind-screen scales to **`0.92`** with soft dim (`250ms`) |
-| **Setup button** | Morphs into its own loader, then draws checkmark (`360ms`) |
-| **Hold-to-confirm** | `1000ms` (`1 second`) continuous hold (Study pill early end); releasing early cancels |
-| **Study fade** | Icons/widgets/dock fade to `0.35` alpha & muted saturation (`400ms`) and back (`400ms`) |
-| **Shooting stars** | `900ms` diagonal streak every `6–10s` (`18–26s` during Study Mode), paused when screen off or backgrounded |
-| **Reminder rim pulse** | Slow `2000ms` (`1000ms` reverse) gentle glow on active Important Day banner |
+| **Page swipe** | Spring settle `~300ms`, sliding-pill page dots |
+| **Icon press** | Scale `0.92` in `90ms`, spring back on release |
+| **Button press** | Scale `0.96` in `90ms`, spring back on release |
+| **Sheet / Spotlight open** | Behind-screen scale `0.92` + dim (`300ms` spring) |
+| **Number roll** | Only changed digits roll vertically (`250ms`) |
+| **Skeleton placeholder** | Exact card/tile shape, crossfade `200ms` |
+| **Liquid heart fill** | Rising fill + one soft bounce (`280ms` + `120ms`) |
+| **Hold-to-confirm** | `1000ms` (`1 second`) continuous hold; early release cancels |
+| **Shooting stars** | `900ms` every `6–10s` (`18–26s` in Study Mode); paused on screen off, background, or page swipe |
 
 ---
 
-## 6. Frosted Pink Glass
+## 6. Performance & Static Frosted Glass
 
-- Frosted pink tint layered with **`1dp` light border** and a **soft top rim highlight**.
-- **`RenderEffect` blur** (`API 31+`) is applied strictly to the **backdrop layer behind** dock, menus, pills, and cards — **never over text**.
-- Below Android 12 (`API 26–30`), glass degrades gracefully to a warm translucent Soft White / Blush Pink sheen.
+- **Single sky Canvas**: Pre-baked static gradient + star field `ImageBitmap` blitted once per frame; shooting star streak draws only when active and idle.
+- **Static blurred backdrop snapshot**: Downscaled sky snapshot blurred once on size/theme change and sampled behind dock, cards, menus, and sheets — **never recalculating GPU blur per frame**, and **never blurring over text**.
+- **Pre-warmed icon cache**: Icon bitmaps decoded once off the UI thread into an LRU memory cache (`36 MB`), never decoded during paging.

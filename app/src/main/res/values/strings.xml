@@ -22,8 +22,7 @@
     <!-- App drawer -->
     <string name="drawer_search_placeholder">Search apps…</string>
     <string name="drawer_empty_search">No apps found</string>
-    <string name="drawer_apps_loading">Loading apps…</string>
-    <string name="drawer_open_hint">Swipe up for all apps</string>
+    <string name="drawer_open_hint">Swipe up for search</string>
     <string name="cd_clear_search">Clear search</string>
     <string name="cd_close_drawer">Back to home</string>
     <string name="cd_page_indicator">Page %1$d of %2$d</string>
@@ -185,6 +184,13 @@
     <string name="study_subtitle">Tap Study on home to start a calm 25-minute focus session.</string>
     <string name="study_notif_channel_name">Study Timer</string>
     <string name="study_notif_channel_desc">Gentle alert when a 25-minute study session finishes</string>
+
+    <!-- App Library & Spotlight -->
+    <string name="app_library_search_placeholder">App Library</string>
+    <string name="cd_open_category">Open %1$s</string>
+    <string name="spotlight_suggestions">Suggestions</string>
+    <string name="spotlight_hint">Swipe down to return home • Swipe left for App Library</string>
+    <string name="todo_and_more">and %1$d more</string>
 
     <!-- General -->
     <string name="cd_close">Close</string>

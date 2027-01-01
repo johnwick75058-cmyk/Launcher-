@@ -115,13 +115,12 @@ fun MusicMinutesPill(
     GlassContainer(
         shape = pillShape,
         borderWidth = 1.dp,
-        blurRadius = 18.dp,
-        topTint = Color(0x52FFF7FA),
-        bottomTint = Color(0x2EF7C8D8),
-        fallbackTopTint = Color(0x6BFFF7FA),
-        fallbackBottomTint = Color(0x45F7C8D8),
+        topTint = KumkumColors.GlassSurface,
+        bottomTint = KumkumColors.GlassPinkTintBottom,
+        borderTopColor = KumkumColors.GlassBorder,
+        borderBottomColor = KumkumColors.GlassBorderBottom,
         modifier = modifier
-            .height(48.dp)
+            .height(50.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -130,8 +129,8 @@ fun MusicMinutesPill(
     ) {
         Row(
             modifier = Modifier
-                .height(48.dp)
-                .padding(horizontal = 12.dp),
+                .height(50.dp)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MusicNoteVectorIcon(

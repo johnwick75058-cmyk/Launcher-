@@ -12,16 +12,19 @@ object Spacing {
     val Sm = 8.dp
     val Md = 12.dp
     val Lg = 16.dp
+    val ScreenMargin = 20.dp
     val Xl = 20.dp
     val Xxl = 24.dp
     val Xxxl = 32.dp
     val MinTouchTarget = 48.dp
+    val ButtonHeight = 50.dp
+    val MenuRowHeight = 52.dp
 }
 
 /**
- * Enforces both DESIGN.md concentric corner rules everywhere:
+ * Enforces both DESIGN.md concentric corner invariants everywhere:
  * inner radius = outer radius - padding - border width
- * and inner radius >= outer radius / 2 (clamped cleanly so corners never look mismatched).
+ * and inner radius >= outer radius / 2.
  */
 fun concentricRadius(outer: Dp, padding: Dp = 0.dp, border: Dp = 0.dp): Dp {
     val computed = (outer - padding - border).coerceAtLeast(0.dp)
@@ -33,24 +36,23 @@ fun concentricRoundedShape(outer: Dp, padding: Dp = 0.dp, border: Dp = 0.dp): Ro
 }
 
 /**
- * iOS-style rounded-square corner radius: ~22-25% of icon tile size.
+ * Uniform iOS-style squircle corner radius (~22% of tile size).
  */
 fun iconCornerRadius(iconSize: Dp): Dp = iconSize * 0.22f
 
 object ConcentricMetrics {
-    // Floating glass dock: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp half-outer)
-    val DockOuterRadius = 28.dp
+    // Floating glass dock: 36dp outer - 12dp padding - 1dp border = 23dp (>= 18dp)
+    val DockOuterRadius = 36.dp
     val DockBorderWidth = 1.dp
     val DockPadding = Spacing.Md
     val DockIconRadius = concentricRadius(DockOuterRadius, DockPadding, DockBorderWidth)
     val DockIconSize = 60.dp
 
-    // App drawer sheet: 40dp top corners - 16dp padding - 1dp border = 23dp (>= 20dp)
-    val DrawerTopRadius = 40.dp
-    val DrawerBorderWidth = 1.dp
-    val DrawerHorizontalPadding = Spacing.Lg
-    val SearchPillRadius = concentricRadius(DrawerTopRadius, DrawerHorizontalPadding, DrawerBorderWidth)
-    val SearchPillHeight = Spacing.MinTouchTarget
+    // iOS Pill Buttons & Search Pills: 50dp height, 25dp radius - 4dp - 1dp = 20dp (>= 12.5dp)
+    val ButtonHeight = Spacing.ButtonHeight
+    val ButtonRadius = 25.dp
+    val SearchPillHeight = Spacing.ButtonHeight
+    val SearchPillRadius = 25.dp
     val SearchPillBorderWidth = 1.dp
     val SearchPillInnerPadding = Spacing.Xs
     val SearchClearRadius = concentricRadius(
@@ -59,8 +61,13 @@ object ConcentricMetrics {
         SearchPillBorderWidth
     )
 
-    // Setup glass card: 32dp outer - 12dp padding - 1dp border = 19dp (>= 16dp)
-    val SetupCardRadius = 32.dp
+    // Spotlight top sheet: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp)
+    val DrawerTopRadius = 28.dp
+    val DrawerBorderWidth = 1.dp
+    val DrawerHorizontalPadding = Spacing.ScreenMargin
+
+    // Setup card: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp)
+    val SetupCardRadius = 28.dp
     val SetupCardBorderWidth = 1.dp
     val SetupCardPadding = Spacing.Md
     val SetupInnerRadius = concentricRadius(SetupCardRadius, SetupCardPadding, SetupCardBorderWidth)
@@ -72,8 +79,8 @@ object ConcentricMetrics {
         SetupButtonBorderWidth
     )
 
-    // Icon context menu: 24dp outer - 8dp padding - 1dp border = 15dp (>= 12dp)
-    val MenuOuterRadius = 24.dp
+    // Icon context menu: 28dp outer - 8dp padding - 1dp border = 19dp (>= 14dp)
+    val MenuOuterRadius = 28.dp
     val MenuBorderWidth = 1.dp
     val MenuPadding = Spacing.Sm
     val MenuItemRadius = concentricRadius(MenuOuterRadius, MenuPadding, MenuBorderWidth)
@@ -84,25 +91,37 @@ object ConcentricMetrics {
     val EditMenuPadding = Spacing.Sm
     val EditMenuItemRadius = concentricRadius(EditMenuOuterRadius, EditMenuPadding, EditMenuBorderWidth)
 
-    // Modal sheets (Settings, Pickers, Edit Pages, Music Detail): 32dp - 12dp - 1dp = 19dp (>= 16dp)
-    val SheetOuterRadius = 32.dp
+    // Modal sheets (Settings, Pickers, Music, Pages, Category Sheet): 28dp - 12dp - 1dp = 15dp (>= 14dp)
+    val SheetOuterRadius = 28.dp
     val SheetBorderWidth = 1.dp
     val SheetPadding = Spacing.Md
     val SheetInnerRadius = concentricRadius(SheetOuterRadius, SheetPadding, SheetBorderWidth)
     val SheetInnerCardPadding = Spacing.Xs
     val SheetInnerBadgeRadius = concentricRadius(SheetInnerRadius, SheetInnerCardPadding, 1.dp)
 
-    // Widget cards & To Do rows: 24dp outer - 8dp padding - 1dp border = 15dp (>= 12dp)
-    val WidgetOuterRadius = 24.dp
+    // Cards (To Do, widgets, Reminders, Vansh, Celebration): 28dp outer - 16dp padding - 1dp border = 11dp -> floor 14dp
+    val WidgetOuterRadius = 28.dp
     val WidgetBorderWidth = 1.dp
-    val WidgetPadding = Spacing.Sm
+    val WidgetPadding = Spacing.Lg
     val WidgetInnerRadius = concentricRadius(WidgetOuterRadius, WidgetPadding, WidgetBorderWidth)
-    val TodoPadding = Spacing.Sm
+    val TodoPadding = Spacing.Lg
     val TodoRowRadius = concentricRadius(WidgetOuterRadius, TodoPadding, WidgetBorderWidth)
 
-    // Reminder / Vansh / Study Celebration card: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp)
     val ReminderOuterRadius = 28.dp
     val ReminderBorderWidth = 1.dp
-    val ReminderPadding = Spacing.Md
+    val ReminderPadding = Spacing.Lg
     val ReminderInnerRadius = concentricRadius(ReminderOuterRadius, ReminderPadding, ReminderBorderWidth)
+
+    // App Library category card: 32dp outer - 12dp padding - 1dp border = 19dp (>= 16dp)
+    val LibraryCardOuterRadius = 32.dp
+    val LibraryCardBorderWidth = 1.dp
+    val LibraryCardPadding = Spacing.Md
+    val LibraryCardInnerRadius = concentricRadius(
+        LibraryCardOuterRadius,
+        LibraryCardPadding,
+        LibraryCardBorderWidth
+    )
+    val LibraryClusterRadius = 16.dp
+    val LibraryClusterPadding = Spacing.Xs
+    val LibraryMiniIconRadius = concentricRadius(LibraryClusterRadius, LibraryClusterPadding, 1.dp)
 }

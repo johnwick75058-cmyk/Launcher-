@@ -43,8 +43,8 @@ class AppRepository(
     private val galleryIconSizePx = 192
     private val customIconsDir = File(appContext.filesDir, "custom_icons")
 
-    // Byte-budgeted LRU cache (~28 MB max) covering app icons and icon pack previews
-    private val iconCache = object : LruCache<String, CachedIcon>(28 * 1024) {
+    // Byte-budgeted LRU cache (~36 MB max) covering all app icons and icon pack previews
+    private val iconCache = object : LruCache<String, CachedIcon>(36 * 1024) {
         override fun sizeOf(key: String, value: CachedIcon): Int {
             return (value.byteCount / 1024).coerceAtLeast(1)
         }
@@ -74,16 +74,38 @@ class AppRepository(
 
             val rawLabel = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
             val label = rawLabel.ifEmpty { pkg }
+            val appCategory = activityInfo.applicationInfo?.category ?: -1
+            val installTime = try {
+                packageManager.getPackageInfo(pkg, 0).firstInstallTime
+            } catch (_: Exception) {
+                0L
+            }
             unique[key] = AppEntry(
                 label = label,
                 packageName = pkg,
-                activityName = act
+                activityName = act,
+                category = appCategory,
+                firstInstallTime = installTime
             )
         }
 
         unique.values.sortedWith { a, b ->
             val cmp = collator.compare(a.label, b.label)
             if (cmp != 0) cmp else a.packageName.compareTo(b.packageName)
+        }
+    }
+
+    suspend fun preloadIcons(
+        apps: List<AppEntry>,
+        activePackPackage: String,
+        customIcons: Map<String, CustomIconSpec>
+    ) = withContext(Dispatchers.IO) {
+        for (app in apps) {
+            val custom = customIcons[app.componentKey]
+            val key = cacheKeyFor(app, activePackPackage, custom)
+            if (iconCache.get(key) == null) {
+                loadIcon(app, activePackPackage, custom)
+            }
         }
     }
 

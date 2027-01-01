@@ -125,15 +125,14 @@ fun StudyPill(
     }
 
     GlassContainer(
-        shape = pillShape,
+        shape = RoundedCornerShape(ConcentricMetrics.ButtonRadius),
         borderWidth = 1.dp,
-        blurRadius = 18.dp,
-        topTint = Color(0x52FFF7FA),
-        bottomTint = Color(0x30F7C8D8),
-        fallbackTopTint = Color(0x6BFFF7FA),
-        fallbackBottomTint = Color(0x45F7C8D8),
+        topTint = KumkumColors.GlassSurface,
+        bottomTint = KumkumColors.GlassPinkTintBottom,
+        borderTopColor = KumkumColors.GlassBorder,
+        borderBottomColor = KumkumColors.GlassBorderBottom,
         modifier = modifier
-            .heightIn(min = Spacing.MinTouchTarget)
+            .height(ConcentricMetrics.ButtonHeight)
             .then(gestureModifier)
     ) {
         // Rising horizontal hold-to-confirm indicator (only visible while holding)
@@ -148,13 +147,13 @@ fun StudyPill(
                 modifier = Modifier
                     .fillMaxWidth(holdProgress.value.coerceIn(0f, 1f))
                     .fillMaxHeight()
-                    .background(KumkumColors.AccentHeartPink.copy(alpha = 0.55f))
+                    .background(KumkumColors.AccentHeartPink.copy(alpha = 0.65f))
             )
         }
 
         Row(
             modifier = Modifier
-                .heightIn(min = Spacing.MinTouchTarget)
+                .height(ConcentricMetrics.ButtonHeight)
                 .padding(horizontal = Spacing.Lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -162,22 +161,28 @@ fun StudyPill(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isStudying) KumkumColors.AccentHeartPink else KumkumColors.SoftWhite
-                    )
+                    .background(KumkumColors.AccentHeartPink)
             )
             Spacer(modifier = Modifier.width(Spacing.Sm))
             Text(
                 text = stringResource(
                     if (isStudying) R.string.study_pill_hold_hint else R.string.study_pill_idle
                 ),
+                maxLines = 1,
                 style = TextStyle(
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     color = KumkumColors.SoftWhite
                 )
             )
+            if (!isStudying) {
+                Spacer(modifier = Modifier.width(Spacing.Xs))
+                ChevronRightVectorIcon(
+                    color = KumkumColors.SoftWhite.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }

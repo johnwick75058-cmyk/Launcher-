@@ -244,7 +244,7 @@ private fun PageThumbnailCard(
             contentAlignment = Alignment.Center
         ) {
             if (isVisible) {
-                CheckVectorIcon(KumkumColors.ButtonPrimaryText, Modifier.size(14.dp))
+                CheckVectorIcon(KumkumColors.TextOnLightGlass, Modifier.size(14.dp))
             }
         }
 

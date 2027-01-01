@@ -106,11 +106,11 @@ fun TodoWidgetCard(
         fallbackBottomTint = Color(0x52F6BDD4),
         borderTopColor = Color(0xB8FFFFFF),
         borderBottomColor = Color(0x48FFDCEB),
-        modifier = modifier
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(ConcentricMetrics.TodoPadding)
         ) {
             Row(
@@ -167,8 +167,8 @@ fun TodoWidgetCard(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.26f))
-                            .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .border(1.dp, KumkumColors.GlassBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         PlusVectorIcon(KumkumColors.SoftWhite, Modifier.size(14.dp))
@@ -176,42 +176,50 @@ fun TodoWidgetCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
             if (tasks.isEmpty()) {
-                Box(
+                Text(
+                    text = stringResource(R.string.todo_empty),
+                    textAlign = TextAlign.Start,
+                    style = TextStyle(
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = KumkumColors.SoftWhite.copy(alpha = 0.85f)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.todo_empty),
-                        textAlign = TextAlign.Center,
-                        style = TextStyle(
-                            fontFamily = FontFamily.SansSerif,
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                            color = KumkumColors.SoftWhite.copy(alpha = 0.85f)
-                        ),
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    )
-                }
+                        .padding(top = 4.dp, bottom = 2.dp)
+                )
             } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                val visibleTasks = remember(tasks) { tasks.take(3) }
+                val extraCount = (tasks.size - visibleTasks.size).coerceAtLeast(0)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .padding(top = 4.dp)
                 ) {
-                    items(items = tasks, key = { it.id }) { task ->
-                        TodoTaskRow(
-                            task = task,
-                            compact = !isWide,
-                            interactive = interactive,
-                            onToggle = { onToggleTask(task.id) },
-                            onDelete = { onDeleteTask(task.id) },
-                            modifier = Modifier.animateItem()
+                    visibleTasks.forEach { task ->
+                        androidx.compose.runtime.key(task.id) {
+                            TodoTaskRow(
+                                task = task,
+                                compact = !isWide,
+                                interactive = interactive,
+                                onToggle = { onToggleTask(task.id) },
+                                onDelete = { onDeleteTask(task.id) }
+                            )
+                        }
+                    }
+                    if (extraCount > 0) {
+                        Text(
+                            text = stringResource(R.string.todo_and_more, extraCount),
+                            style = TextStyle(
+                                fontFamily = FontFamily.SansSerif,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                color = KumkumColors.SoftWhite.copy(alpha = 0.78f)
+                            ),
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
                         )
                     }
                 }
@@ -526,51 +534,24 @@ fun AddTodoDialogOverlay(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val btnShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .clip(btnShape)
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .border(1.dp, Color.White.copy(alpha = 0.25f), btnShape)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.todo_cancel_button),
-                            style = TextStyle(
-                                fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = Color.White
-                            )
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .clip(btnShape)
-                            .background(if (text.isNotBlank()) Color.White else Color.White.copy(alpha = 0.45f))
-                            .clickable(enabled = text.isNotBlank()) { onAdd(text.trim()) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.todo_add_button),
-                            style = TextStyle(
-                                fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = KumkumColors.ButtonPrimaryText
-                            )
-                        )
-                    }
+                    com.kumkum.home.ui.components.KumkumPillButton(
+                        text = stringResource(R.string.todo_cancel_button),
+                        onClick = onDismiss,
+                        primary = false,
+                        modifier = Modifier.weight(1f)
+                    )
+                    com.kumkum.home.ui.components.KumkumPillButton(
+                        text = stringResource(R.string.todo_add_button),
+                        onClick = { onAdd(text.trim()) },
+                        primary = true,
+                        enabled = text.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }

@@ -12,40 +12,51 @@ class ConcentricShapeTest {
 
     @Test
     fun concentricRadiusAppliesExactFormulaAndHalfOuterFloor() {
-        assertEquals(15.dp, concentricRadius(outer = 28.dp, padding = 12.dp, border = 1.dp))
-        assertEquals(23.dp, concentricRadius(outer = 40.dp, padding = 16.dp, border = 1.dp))
+        assertEquals(23.dp, concentricRadius(outer = 36.dp, padding = 12.dp, border = 1.dp))
         assertEquals(19.dp, concentricRadius(outer = 32.dp, padding = 12.dp, border = 1.dp))
+        assertEquals(19.dp, concentricRadius(outer = 28.dp, padding = 8.dp, border = 1.dp))
+        assertEquals(15.dp, concentricRadius(outer = 28.dp, padding = 12.dp, border = 1.dp))
         // Floor rule: never below half the outer radius
-        assertEquals(16.dp, concentricRadius(outer = 32.dp, padding = 18.dp, border = 1.dp))
+        assertEquals(14.dp, concentricRadius(outer = 28.dp, padding = 16.dp, border = 1.dp))
         assertEquals(4.dp, concentricRadius(outer = 8.dp, padding = 10.dp, border = 1.dp))
     }
 
     @Test
-    fun sharedMetricsSatisfyConcentricRuleAndIosIconRatio() {
-        assertEquals(15.dp, ConcentricMetrics.DockIconRadius)
-        val dockRatio = ConcentricMetrics.DockIconRadius.value / ConcentricMetrics.DockIconSize.value
-        assertTrue("Expected 22-25% icon ratio, got $dockRatio", dockRatio in 0.22f..0.26f)
+    fun sharedMetricsSatisfyDesignMdV6ConcentricRule() {
+        assertEquals(36.dp, ConcentricMetrics.DockOuterRadius)
+        assertEquals(23.dp, ConcentricMetrics.DockIconRadius)
 
-        assertEquals(23.dp, ConcentricMetrics.SearchPillRadius)
-        assertEquals(18.dp, ConcentricMetrics.SearchClearRadius)
-        assertEquals(19.dp, ConcentricMetrics.SetupInnerRadius)
-        assertEquals(14.dp, ConcentricMetrics.SetupButtonInnerRadius)
+        assertEquals(50.dp, ConcentricMetrics.ButtonHeight)
+        assertEquals(25.dp, ConcentricMetrics.ButtonRadius)
+        assertEquals(25.dp, ConcentricMetrics.SearchPillRadius)
+        assertEquals(20.dp, ConcentricMetrics.SearchClearRadius)
 
-        // Overlays & menus
-        assertEquals(15.dp, ConcentricMetrics.MenuItemRadius)
+        assertEquals(28.dp, ConcentricMetrics.SetupCardRadius)
+        assertEquals(15.dp, ConcentricMetrics.SetupInnerRadius)
+        assertEquals(10.dp, ConcentricMetrics.SetupButtonInnerRadius)
+
+        assertEquals(28.dp, ConcentricMetrics.MenuOuterRadius)
+        assertEquals(19.dp, ConcentricMetrics.MenuItemRadius)
+        assertEquals(28.dp, ConcentricMetrics.EditMenuOuterRadius)
         assertEquals(19.dp, ConcentricMetrics.EditMenuItemRadius)
-        assertEquals(19.dp, ConcentricMetrics.SheetInnerRadius)
-        assertEquals(14.dp, ConcentricMetrics.SheetInnerBadgeRadius)
+        assertEquals(28.dp, ConcentricMetrics.SheetOuterRadius)
+        assertEquals(15.dp, ConcentricMetrics.SheetInnerRadius)
+        assertEquals(10.dp, ConcentricMetrics.SheetInnerBadgeRadius)
 
-        // Widgets & reminder / celebration / Vansh cards
-        assertEquals(15.dp, ConcentricMetrics.WidgetInnerRadius)
-        assertEquals(15.dp, ConcentricMetrics.TodoRowRadius)
-        assertEquals(15.dp, ConcentricMetrics.ReminderInnerRadius)
+        // Cards (28 - 16 - 1 = 11 -> floored to 14dp)
+        assertEquals(28.dp, ConcentricMetrics.WidgetOuterRadius)
+        assertEquals(14.dp, ConcentricMetrics.WidgetInnerRadius)
+        assertEquals(14.dp, ConcentricMetrics.TodoRowRadius)
+        assertEquals(14.dp, ConcentricMetrics.ReminderInnerRadius)
 
-        // Assert DESIGN.md invariant: every inner radius >= outer / 2
+        // App Library cards & mini cluster
+        assertEquals(32.dp, ConcentricMetrics.LibraryCardOuterRadius)
+        assertEquals(19.dp, ConcentricMetrics.LibraryCardInnerRadius)
+        assertEquals(16.dp, ConcentricMetrics.LibraryClusterRadius)
+        assertEquals(11.dp, ConcentricMetrics.LibraryMiniIconRadius)
+
         val pairs = listOf(
             "Dock" to (ConcentricMetrics.DockOuterRadius to ConcentricMetrics.DockIconRadius),
-            "DrawerSearch" to (ConcentricMetrics.DrawerTopRadius to ConcentricMetrics.SearchPillRadius),
             "SearchClear" to (ConcentricMetrics.SearchPillRadius to ConcentricMetrics.SearchClearRadius),
             "SetupCard" to (ConcentricMetrics.SetupCardRadius to ConcentricMetrics.SetupInnerRadius),
             "SetupButton" to (ConcentricMetrics.SetupInnerRadius to ConcentricMetrics.SetupButtonInnerRadius),
@@ -55,7 +66,9 @@ class ConcentricShapeTest {
             "SheetBadge" to (ConcentricMetrics.SheetInnerRadius to ConcentricMetrics.SheetInnerBadgeRadius),
             "Widget" to (ConcentricMetrics.WidgetOuterRadius to ConcentricMetrics.WidgetInnerRadius),
             "TodoRow" to (ConcentricMetrics.WidgetOuterRadius to ConcentricMetrics.TodoRowRadius),
-            "Reminder" to (ConcentricMetrics.ReminderOuterRadius to ConcentricMetrics.ReminderInnerRadius)
+            "Reminder" to (ConcentricMetrics.ReminderOuterRadius to ConcentricMetrics.ReminderInnerRadius),
+            "LibraryCard" to (ConcentricMetrics.LibraryCardOuterRadius to ConcentricMetrics.LibraryCardInnerRadius),
+            "LibraryMini" to (ConcentricMetrics.LibraryClusterRadius to ConcentricMetrics.LibraryMiniIconRadius)
         )
         pairs.forEach { (name, radii) ->
             val (outer, inner) = radii

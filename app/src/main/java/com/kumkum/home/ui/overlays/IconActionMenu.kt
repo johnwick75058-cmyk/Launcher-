@@ -142,47 +142,62 @@ fun IconActionMenuOverlay(
 
                 MenuRow(
                     label = stringResource(R.string.menu_change_icon),
-                    icon = { PaletteVectorIcon(Color.White, Modifier.size(18.dp)) },
+                    icon = { PaletteVectorIcon(KumkumColors.SoftWhite, Modifier.size(22.dp)) },
                     onClick = onChangeIcon
                 )
 
                 if (customOverride != null) {
+                    MenuHairline()
                     MenuRow(
                         label = stringResource(R.string.menu_reset_icon),
-                        icon = { ResetVectorIcon(Color.White, Modifier.size(18.dp)) },
+                        icon = { ResetVectorIcon(KumkumColors.SoftWhite, Modifier.size(22.dp)) },
                         onClick = onResetIcon
                     )
                 }
 
+                MenuHairline()
                 MenuRow(
                     label = stringResource(
                         if (isOnHome) R.string.menu_remove_from_home else R.string.menu_add_to_home
                     ),
                     icon = {
                         if (isOnHome) {
-                            MinusVectorIcon(Color.White, Modifier.size(18.dp))
+                            MinusVectorIcon(KumkumColors.SoftWhite, Modifier.size(22.dp))
                         } else {
-                            PlusVectorIcon(Color.White, Modifier.size(18.dp))
+                            PlusVectorIcon(KumkumColors.SoftWhite, Modifier.size(22.dp))
                         }
                     },
                     onClick = onToggleHome
                 )
 
+                MenuHairline()
                 MenuRow(
                     label = stringResource(R.string.menu_app_info),
-                    icon = { InfoVectorIcon(Color.White, Modifier.size(18.dp)) },
+                    icon = { InfoVectorIcon(KumkumColors.SoftWhite, Modifier.size(22.dp)) },
                     onClick = onAppInfo
                 )
 
+                MenuHairline()
                 MenuRow(
                     label = stringResource(R.string.menu_uninstall),
-                    textColor = Color(0xFFFFC2D0),
-                    icon = { TrashVectorIcon(Color(0xFFFFC2D0), Modifier.size(18.dp)) },
+                    textColor = Color(0xFFFFD1DF),
+                    icon = { TrashVectorIcon(Color(0xFFFFD1DF), Modifier.size(22.dp)) },
                     onClick = onUninstall
                 )
             }
         }
     }
+}
+
+@Composable
+private fun MenuHairline() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .height(1.dp)
+            .background(KumkumColors.MenuHairline)
+    )
 }
 
 @Composable
@@ -196,7 +211,7 @@ private fun MenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 52.dp)
             .clip(rowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -209,7 +224,7 @@ private fun MenuRow(
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 color = textColor
             )
         )

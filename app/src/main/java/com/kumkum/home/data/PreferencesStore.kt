@@ -34,7 +34,8 @@ data class LauncherPreferences(
     val musicData: MusicTrackerData = MusicTrackerData(),
     val vanshMessage: VanshMessage? = null,
     val vanshSenderAccount: String = "",
-    val studyData: StudyData = StudyData()
+    val studyData: StudyData = StudyData(),
+    val appLaunchCounts: Map<String, Int> = emptyMap()
 )
 
 class PreferencesStore(context: Context) {
@@ -51,6 +52,7 @@ class PreferencesStore(context: Context) {
         val VANSH_MESSAGE_JSON = stringPreferencesKey("vansh_message_json")
         val VANSH_SENDER_ACCOUNT = stringPreferencesKey("vansh_sender_account")
         val STUDY_DATA_JSON = stringPreferencesKey("study_data_json")
+        val APP_LAUNCH_COUNTS_JSON = stringPreferencesKey("app_launch_counts_json")
     }
 
     val preferencesFlow: Flow<LauncherPreferences> = dataStore.data.map { prefs ->
@@ -64,7 +66,8 @@ class PreferencesStore(context: Context) {
             musicData = decodeMusicData(prefs[Keys.MUSIC_DATA_JSON]),
             vanshMessage = decodeVanshMessage(prefs[Keys.VANSH_MESSAGE_JSON]),
             vanshSenderAccount = prefs[Keys.VANSH_SENDER_ACCOUNT].orEmpty(),
-            studyData = decodeStudyData(prefs[Keys.STUDY_DATA_JSON])
+            studyData = decodeStudyData(prefs[Keys.STUDY_DATA_JSON]),
+            appLaunchCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS_JSON])
         )
     }
 
@@ -145,6 +148,37 @@ class PreferencesStore(context: Context) {
         dataStore.edit { prefs ->
             val current = decodeStudyData(prefs[Keys.STUDY_DATA_JSON])
             prefs[Keys.STUDY_DATA_JSON] = encodeStudyData(transform(current))
+        }
+    }
+
+    suspend fun incrementAppLaunchCount(componentKey: String) {
+        dataStore.edit { prefs ->
+            val current = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS_JSON]).toMutableMap()
+            current[componentKey] = (current[componentKey] ?: 0) + 1
+            prefs[Keys.APP_LAUNCH_COUNTS_JSON] = encodeLaunchCounts(current)
+        }
+    }
+
+    private fun encodeLaunchCounts(map: Map<String, Int>): String {
+        val obj = JSONObject()
+        map.forEach { (key, count) -> if (count > 0) obj.put(key, count) }
+        return obj.toString()
+    }
+
+    private fun decodeLaunchCounts(raw: String?): Map<String, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val result = LinkedHashMap<String, Int>(obj.length())
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optInt(k, 0)
+                if (v > 0) result[k] = v
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
         }
     }
 

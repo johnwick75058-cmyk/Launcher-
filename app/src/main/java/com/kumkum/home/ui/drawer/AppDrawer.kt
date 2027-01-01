@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,23 +22,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -49,7 +46,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kumkum.home.R
@@ -63,22 +60,24 @@ import com.kumkum.home.ui.components.GlassContainer
 import com.kumkum.home.ui.components.SearchVectorIcon
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
-
-private const val DRAWER_COLUMNS = 4
+import com.kumkum.home.ui.theme.Spacing
 
 /**
- * Full frosted pink-rose App Drawer with concentric glass search pill,
- * instant filtering, alphabetical 4-column grid, icon pack crossfade, and long-press menu.
+ * iOS Spotlight-style search overlay (replaces vertical scrolling App Drawer).
+ * Opens on swipe up: pink glass search pill at top, results grid below only.
+ * When query is blank, shows up to 4 top suggested apps cleanly with no full vertical list.
+ * Swipe down, tap outside, or press Back to close.
  */
 @Composable
 fun AppDrawer(
     allApps: List<AppEntry>,
-    isLoadingApps: Boolean,
+    suggestedApps: List<AppEntry>,
     searchQuery: String,
     appRepository: AppRepository,
     activePackPackage: String,
     customIcons: Map<String, CustomIconSpec>,
     iconVersion: Int,
+    tileSize: Dp,
     dimForStudy: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
     onAppClick: (AppEntry) -> Unit,
@@ -89,263 +88,265 @@ fun AppDrawer(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
-    val gridState = rememberLazyGridState()
+    val focusRequester = remember { FocusRequester() }
     val filteredApps = remember(allApps, searchQuery) {
-        DockResolver.filterApps(allApps, searchQuery)
+        if (searchQuery.isBlank()) emptyList() else DockResolver.filterApps(allApps, searchQuery)
     }
 
-    val drawerShape = RoundedCornerShape(
-        topStart = ConcentricMetrics.DrawerTopRadius,
-        topEnd = ConcentricMetrics.DrawerTopRadius,
-        bottomStart = 0.dp,
-        bottomEnd = 0.dp
-    )
-
-    val nestedScrollConnection = remember(gridState) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                val atTop = gridState.firstVisibleItemIndex == 0 &&
-                    gridState.firstVisibleItemScrollOffset == 0
-                if (atTop && available.y > 0f && source == NestedScrollSource.UserInput) {
-                    onDragDelta(available.y)
-                    return Offset(0f, available.y)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val atTop = gridState.firstVisibleItemIndex == 0 &&
-                    gridState.firstVisibleItemScrollOffset == 0
-                if (atTop && available.y > 350f) {
-                    onDragEnd(available.y)
-                    return available
-                }
-                return Velocity.Zero
-            }
+    LaunchedEffect(Unit) {
+        try {
+            focusRequester.requestFocus()
+        } catch (_: Exception) {
+            // Safe if keyboard isn't ready
         }
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(top = 12.dp)
+            .navigationBarsPadding()
+            .imePadding()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    focusManager.clearFocus()
+                    onDismiss()
+                }
+            )
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = { onDragEnd(0f) },
+                    onDragCancel = { onDragEnd(0f) },
+                    onVerticalDrag = { _, dragAmount ->
+                        if (dragAmount > 0f) onDragDelta(dragAmount)
+                    }
+                )
+            }
+            .padding(horizontal = Spacing.ScreenMargin, vertical = Spacing.Lg),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Spotlight drag handle
+        val closeCd = stringResource(R.string.cd_close_drawer)
+        Box(
+            modifier = Modifier
+                .padding(bottom = Spacing.Md)
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.55f))
+                .semantics { contentDescription = closeCd }
+        )
+
+        // Pink glass search pill at top (50dp height, 25dp radius)
         GlassContainer(
-            shape = drawerShape,
-            borderWidth = ConcentricMetrics.DrawerBorderWidth,
-            blurRadius = 26.dp,
-            topTint = KumkumColors.DrawerGlassTop,
-            bottomTint = KumkumColors.DrawerGlassBottom,
-            fallbackTopTint = KumkumColors.DrawerGlassTop.copy(alpha = 0.90f),
-            fallbackBottomTint = KumkumColors.DrawerGlassBottom.copy(alpha = 0.95f),
-            borderTopColor = KumkumColors.DrawerBorderTop,
-            borderBottomColor = KumkumColors.DrawerBorderBottom,
-            backdropGlowColor = Color(0x36FFD4E7),
-            modifier = Modifier.fillMaxSize()
+            cornerRadius = ConcentricMetrics.SearchPillRadius,
+            borderWidth = ConcentricMetrics.SearchPillBorderWidth,
+            topTint = KumkumColors.SearchGlassTop,
+            bottomTint = KumkumColors.SearchGlassBottom,
+            borderTopColor = KumkumColors.GlassBorder,
+            borderBottomColor = KumkumColors.SearchBorderBottom,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ConcentricMetrics.SearchPillHeight)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .navigationBarsPadding()
-                    .imePadding()
+                    .padding(start = Spacing.Lg, end = Spacing.Xs),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = { onDragEnd(0f) },
-                                onDragCancel = { onDragEnd(0f) },
-                                onVerticalDrag = { _, dragAmount ->
-                                    onDragDelta(dragAmount)
-                                }
+                SearchVectorIcon(
+                    color = KumkumColors.SoftWhite.copy(alpha = 0.88f),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(Spacing.Sm))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.drawer_search_placeholder),
+                            style = TextStyle(
+                                fontFamily = FontFamily.SansSerif,
+                                fontSize = 16.sp,
+                                color = KumkumColors.SoftWhite.copy(alpha = 0.72f)
                             )
-                        }
-                        .padding(horizontal = ConcentricMetrics.DrawerHorizontalPadding),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    val closeCd = stringResource(R.string.cd_close_drawer)
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 10.dp, bottom = 10.dp)
-                            .width(40.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.45f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    onDismiss()
-                                }
-                            )
-                            .semantics { contentDescription = closeCd }
-                    )
-
-                    GlassContainer(
-                        cornerRadius = ConcentricMetrics.SearchPillRadius,
-                        borderWidth = ConcentricMetrics.SearchPillBorderWidth,
-                        blurRadius = 18.dp,
-                        topTint = KumkumColors.SearchGlassTop,
-                        bottomTint = KumkumColors.SearchGlassBottom,
-                        fallbackTopTint = Color(0x4AFFF2F7),
-                        fallbackBottomTint = Color(0x33FFD4E5),
-                        borderTopColor = KumkumColors.SearchBorderTop,
-                        borderBottomColor = KumkumColors.SearchBorderBottom,
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        singleLine = true,
+                        cursorBrush = SolidColor(KumkumColors.SoftWhite),
+                        textStyle = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 16.sp,
+                            color = KumkumColors.SoftWhite
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(ConcentricMetrics.SearchPillHeight)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = 14.dp,
-                                    end = ConcentricMetrics.SearchPillInnerPadding
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SearchVectorIcon(
-                                color = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.drawer_search_placeholder),
-                                        style = TextStyle(
-                                            fontFamily = FontFamily.SansSerif,
-                                            fontWeight = FontWeight.Normal,
-                                            fontSize = 15.sp,
-                                            color = Color.White.copy(alpha = 0.72f)
-                                        )
-                                    )
-                                }
-                                BasicTextField(
-                                    value = searchQuery,
-                                    onValueChange = onSearchQueryChange,
-                                    singleLine = true,
-                                    cursorBrush = SolidColor(Color.White),
-                                    textStyle = TextStyle(
-                                        fontFamily = FontFamily.SansSerif,
-                                        fontWeight = FontWeight.Normal,
-                                        fontSize = 15.sp,
-                                        color = KumkumColors.TextPrimary
-                                    ),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                    keyboardActions = KeyboardActions(
-                                        onSearch = { focusManager.clearFocus() }
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            if (searchQuery.isNotEmpty()) {
-                                val clearCd = stringResource(R.string.cd_clear_search)
-                                val clearShape = RoundedCornerShape(ConcentricMetrics.SearchClearRadius)
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(clearShape)
-                                        .background(Color.White.copy(alpha = 0.22f))
-                                        .clickable { onSearchQueryChange("") }
-                                        .semantics { contentDescription = clearCd },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CloseVectorIcon(
-                                        color = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
+                            .focusRequester(focusRequester)
+                    )
                 }
 
-                when {
-                    isLoadingApps && allApps.isEmpty() -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = stringResource(R.string.drawer_apps_loading),
-                                style = TextStyle(
-                                    fontFamily = FontFamily.SansSerif,
-                                    fontSize = 15.sp,
-                                    color = KumkumColors.TextSecondary
-                                )
-                            )
+                if (searchQuery.isNotEmpty()) {
+                    val clearCd = stringResource(R.string.cd_clear_search)
+                    val clearShape = RoundedCornerShape(ConcentricMetrics.SearchClearRadius)
+                    Box(
+                        modifier = Modifier
+                            .size(Spacing.MinTouchTarget)
+                            .clip(clearShape)
+                            .clickable { onSearchQueryChange("") }
+                            .semantics { contentDescription = clearCd },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(clearShape)
+                                .background(Color.White.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CloseVectorIcon(KumkumColors.SoftWhite, Modifier.size(12.dp))
                         }
                     }
+                }
+            }
+        }
 
-                    filteredApps.isEmpty() -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = stringResource(R.string.drawer_empty_search),
-                                style = TextStyle(
-                                    fontFamily = FontFamily.SansSerif,
-                                    fontSize = 15.sp,
-                                    color = KumkumColors.TextSecondary
-                                )
+        Spacer(modifier = Modifier.height(Spacing.Lg))
+
+        if (searchQuery.isBlank()) {
+            // Compact Suggestions glass card (max 4 apps, no full vertical list)
+            val shown = suggestedApps.take(4)
+            if (shown.isNotEmpty()) {
+                GlassContainer(
+                    cornerRadius = ConcentricMetrics.SheetOuterRadius,
+                    borderWidth = ConcentricMetrics.SheetBorderWidth,
+                    topTint = KumkumColors.DrawerGlassTop,
+                    bottomTint = KumkumColors.DrawerGlassBottom,
+                    borderTopColor = KumkumColors.GlassBorder,
+                    borderBottomColor = KumkumColors.DrawerBorderBottom,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.Lg)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.spotlight_suggestions),
+                            style = TextStyle(
+                                fontFamily = FontFamily.SansSerif,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                color = KumkumColors.TextMuted
                             )
+                        )
+                        Spacer(modifier = Modifier.height(Spacing.Md))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            shown.forEach { app ->
+                                AppIconItem(
+                                    app = app,
+                                    appRepository = appRepository,
+                                    activePackPackage = activePackPackage,
+                                    customOverride = customIcons[app.componentKey],
+                                    iconVersion = iconVersion,
+                                    iconSize = tileSize,
+                                    showLabel = true,
+                                    onClick = onAppClick,
+                                    onLongClick = onAppLongClick,
+                                    dimForStudy = dimForStudy,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat((4 - shown.size).coerceAtLeast(0)) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
-
-                    else -> {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val gridSidePadding = 16.dp
-                            val availableWidth = (maxWidth - gridSidePadding * 2).coerceAtLeast(240.dp)
-                            val iconSize = (availableWidth / DRAWER_COLUMNS * 0.72f).coerceIn(50.dp, 62.dp)
-
-                            LazyVerticalGrid(
-                                state = gridState,
-                                columns = GridCells.Fixed(DRAWER_COLUMNS),
-                                contentPadding = PaddingValues(
-                                    start = gridSidePadding,
-                                    end = gridSidePadding,
-                                    top = 4.dp,
-                                    bottom = 28.dp
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(20.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .nestedScroll(nestedScrollConnection)
-                            ) {
-                                items(
-                                    items = filteredApps,
-                                    key = { it.componentKey }
-                                ) { app ->
-                                    AppIconItem(
-                                        app = app,
-                                        appRepository = appRepository,
-                                        activePackPackage = activePackPackage,
-                                        customOverride = customIcons[app.componentKey],
-                                        iconVersion = iconVersion,
-                                        iconSize = iconSize,
-                                        showLabel = true,
-                                        dimForStudy = dimForStudy,
-                                        onClick = { tapped ->
-                                            focusManager.clearFocus()
-                                            onAppClick(tapped)
-                                        },
-                                        onLongClick = { held ->
-                                            focusManager.clearFocus()
-                                            onAppLongClick(held)
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
+                }
+            }
+            Spacer(modifier = Modifier.height(Spacing.Md))
+            Text(
+                text = stringResource(R.string.spotlight_hint),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 14.sp,
+                    color = KumkumColors.SoftWhite.copy(alpha = 0.72f)
+                )
+            )
+        } else {
+            // Instant results grid only
+            GlassContainer(
+                cornerRadius = ConcentricMetrics.SheetOuterRadius,
+                borderWidth = ConcentricMetrics.SheetBorderWidth,
+                topTint = KumkumColors.DrawerGlassTop,
+                bottomTint = KumkumColors.DrawerGlassBottom,
+                borderTopColor = KumkumColors.GlassBorder,
+                borderBottomColor = KumkumColors.DrawerBorderBottom,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            ) {
+                if (filteredApps.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = Spacing.Xxl),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.drawer_empty_search),
+                            style = TextStyle(
+                                fontFamily = FontFamily.SansSerif,
+                                fontSize = 16.sp,
+                                color = KumkumColors.TextSecondary
+                            )
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        contentPadding = PaddingValues(Spacing.Lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(items = filteredApps, key = { it.componentKey }) { app ->
+                            Box(contentAlignment = Alignment.TopCenter) {
+                                AppIconItem(
+                                    app = app,
+                                    appRepository = appRepository,
+                                    activePackPackage = activePackPackage,
+                                    customOverride = customIcons[app.componentKey],
+                                    iconVersion = iconVersion,
+                                    iconSize = tileSize,
+                                    showLabel = true,
+                                    onClick = onAppClick,
+                                    onLongClick = onAppLongClick,
+                                    dimForStudy = dimForStudy
+                                )
                             }
                         }
                     }

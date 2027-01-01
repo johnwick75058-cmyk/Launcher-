@@ -13,7 +13,9 @@
 *.apk
 *.aab
 
-# Signing secrets (never commit keystores or passwords)
+# Signing and local service configs (never commit secrets)
 *.jks
 *.keystore
 keystore.properties
+google-services.json
+app/google-services.json

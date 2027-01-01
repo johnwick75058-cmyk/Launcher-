@@ -71,7 +71,10 @@ import com.kumkum.home.model.ImportantDay
 import com.kumkum.home.model.LauncherLayoutState
 import com.kumkum.home.model.PlacedWidget
 import com.kumkum.home.model.WidgetKind
+import com.kumkum.home.music.MusicMinutesLogic
+import com.kumkum.home.music.MusicNotificationListener
 import com.kumkum.home.reminders.ReminderScheduler
+import com.kumkum.home.ui.components.MusicMinutesDetailOverlay
 import com.kumkum.home.ui.components.ShootingStarsSky
 import com.kumkum.home.ui.drawer.AppDrawer
 import com.kumkum.home.ui.home.HomeScreen
@@ -86,6 +89,7 @@ import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.ui.theme.KumkumHomeTheme
 import com.kumkum.home.ui.widgets.AddTodoDialogOverlay
 import com.kumkum.home.ui.widgets.WidgetPickerOverlay
+import com.kumkum.home.vansh.VanshMessageProcessor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -120,6 +124,7 @@ class MainActivity : ComponentActivity() {
         appWidgetHost = AppWidgetHost(applicationContext, APPWIDGET_HOST_ID)
         appWidgetManager = AppWidgetManager.getInstance(applicationContext)
         ReminderScheduler.ensureNotificationChannel(applicationContext)
+        VanshMessageProcessor.ensureNotificationChannel(applicationContext)
 
         val appRepository = AppRepository(applicationContext)
         val preferencesStore = PreferencesStore(applicationContext)
@@ -235,6 +240,10 @@ private fun KumkumLauncherApp(
     var showEditPages by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }
     var showAddTodoDialog by remember { mutableStateOf(false) }
+    var showMusicDetail by remember { mutableStateOf(false) }
+    var hasMusicAccess by remember {
+        mutableStateOf(MusicNotificationListener.isNotificationAccessGranted(context))
+    }
     var pendingGalleryApp by remember { mutableStateOf<AppEntry?>(null) }
     var pendingWidgetBind by remember { mutableStateOf<PendingWidgetBind?>(null) }
     var pendingNotifCallback by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -242,6 +251,26 @@ private fun KumkumLauncherApp(
     // Active reminders for the home screen top banner
     val activeReminders = remember(prefs.importantDays, nowMillis) {
         ImportantDayLogic.getActiveReminders(prefs.importantDays, nowMillis)
+    }
+
+    // Active Vansh message (automatically hides after expiry even after sleeping)
+    val activeVanshMessage = remember(prefs.vanshMessage, nowMillis) {
+        prefs.vanshMessage?.takeIf { VanshMessageProcessor.isActive(it, nowMillis) }
+    }
+
+    // Live today music minutes updated on ACTION_TIME_TICK and playback events
+    val todayMusicMinutes = remember(prefs.musicData, nowMillis) {
+        MusicMinutesLogic.msToMinutes(
+            MusicMinutesLogic.liveStatsForToday(prefs.musicData, nowMillis).totalMs
+        )
+    }
+
+    // Quietly clear expired Vansh message from DataStore
+    LaunchedEffect(prefs.vanshMessage, nowMillis) {
+        val msg = prefs.vanshMessage
+        if (msg != null && !VanshMessageProcessor.isActive(msg, nowMillis)) {
+            preferencesStore.saveVanshMessage(null)
+        }
     }
 
     // Quietly fall back to default icons if selected icon pack is uninstalled
@@ -402,6 +431,7 @@ private fun KumkumLauncherApp(
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                hasMusicAccess = MusicNotificationListener.isNotificationAccessGranted(context)
                 val nowDefault = LauncherHelper.isDefaultLauncher(context)
                 isDefaultLauncher = nowDefault
                 if (nowDefault) {
@@ -499,6 +529,7 @@ private fun KumkumLauncherApp(
             showEditPages = false
             showWidgetPicker = false
             showAddTodoDialog = false
+            showMusicDetail = false
             isEditing = false
             if (drawerProgress.value > 0f) {
                 drawerProgress.animateTo(0f, DrawerSpringSpec)
@@ -578,7 +609,7 @@ private fun KumkumLauncherApp(
 
     val showNotifRationale = pendingNotifCallback != null && !prefs.askedNotificationPermission
     val hasAnyOverlay = menuApp != null || pickerApp != null || settingsTab != null ||
-        showEditPages || showWidgetPicker || showAddTodoDialog || showNotifRationale
+        showEditPages || showWidgetPicker || showAddTodoDialog || showMusicDetail || showNotifRationale
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Shared battery-friendly pink sky + static stars + lifecycle-aware shooting stars
@@ -619,6 +650,7 @@ private fun KumkumLauncherApp(
                             cb?.invoke()
                         }
                         showAddTodoDialog -> showAddTodoDialog = false
+                        showMusicDetail -> showMusicDetail = false
                         pickerApp != null -> pickerApp = null
                         menuApp != null -> menuApp = null
                         showWidgetPicker -> showWidgetPicker = false
@@ -700,6 +732,9 @@ private fun KumkumLauncherApp(
                         HomeScreen(
                             nowMillis = nowMillis,
                             activeReminders = activeReminders,
+                            activeVanshMessage = activeVanshMessage,
+                            hasMusicAccess = hasMusicAccess,
+                            todayMusicMinutes = todayMusicMinutes,
                             layout = layoutState,
                             appsByKey = appsByKey,
                             appRepository = appRepository,
@@ -733,6 +768,27 @@ private fun KumkumLauncherApp(
                                 }
                             },
                             onOpenEditPages = { showEditPages = true },
+                            onMusicPillClick = {
+                                if (hasMusicAccess) {
+                                    showMusicDetail = true
+                                } else {
+                                    settingsTab = SettingsTab.MUSIC_MINUTES
+                                }
+                            },
+                            onVanshMessageTap = {
+                                if (!VanshMessageProcessor.openHamaraKhat(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.vansh_hamara_khat_missing),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            onVanshMessageDismiss = { messageId ->
+                                if (prefs.vanshMessage?.id == messageId) {
+                                    scope.launch { preferencesStore.saveVanshMessage(null) }
+                                }
+                            },
                             onAppClick = launchApp,
                             onAppLongClick = { app ->
                                 if (!isEditing) menuApp = app
@@ -1031,7 +1087,7 @@ private fun KumkumLauncherApp(
                         )
                     }
 
-                    // Settings / Customise hub (Icon Packs | To Do | Important Days)
+                    // Settings / Customise hub (Icon Packs | To Do | Music Minutes | Important Days | From Vansh)
                     AnimatedVisibility(
                         visible = settingsTab != null,
                         enter = fadeIn(tween(180)),
@@ -1044,6 +1100,9 @@ private fun KumkumLauncherApp(
                             selectedPackPackage = prefs.selectedIconPack,
                             todos = prefs.todoTasks,
                             importantDays = prefs.importantDays,
+                            musicData = prefs.musicData,
+                            hasNotificationAccess = hasMusicAccess,
+                            vanshSenderAccount = prefs.vanshSenderAccount,
                             nowMillis = nowMillis,
                             onSelectPack = { packPkg ->
                                 scope.launch {
@@ -1065,10 +1124,58 @@ private fun KumkumLauncherApp(
                             onOpenAddTodo = { showAddTodoDialog = true },
                             onToggleTodo = onToggleTodo,
                             onDeleteTodo = onDeleteTodo,
+                            onOpenNotificationAccess = {
+                                if (!MusicNotificationListener.openNotificationAccessSettings(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.music_settings_error),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
                             onSaveImportantDay = onSaveImportantDay,
                             onDeleteImportantDay = onDeleteImportantDay,
                             onRequestNotificationPermission = ::requestNotificationOnceIfNeeded,
+                            onSaveVanshSenderAccount = { uid ->
+                                scope.launch {
+                                    preferencesStore.saveVanshSenderAccount(uid)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.vansh_sender_saved),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            onSendTestVanshMessage = {
+                                val testMsg = VanshMessageProcessor.createTestMessage(
+                                    text = context.getString(R.string.vansh_test_message),
+                                    nowMillis = System.currentTimeMillis(),
+                                    minutes = VanshMessageProcessor.DEFAULT_MINUTES
+                                )
+                                scope.launch {
+                                    preferencesStore.saveVanshMessage(testMsg)
+                                }
+                                settingsTab = null
+                                isEditing = false
+                            },
                             onDismiss = { settingsTab = null }
+                        )
+                    }
+
+                    // Music Minutes detail overlay
+                    AnimatedVisibility(
+                        visible = showMusicDetail,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(140))
+                    ) {
+                        MusicMinutesDetailOverlay(
+                            musicData = prefs.musicData,
+                            nowMillis = nowMillis,
+                            onManageAccess = {
+                                showMusicDetail = false
+                                settingsTab = SettingsTab.MUSIC_MINUTES
+                            },
+                            onDismiss = { showMusicDetail = false }
                         )
                     }
 

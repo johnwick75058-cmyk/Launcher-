@@ -6,6 +6,16 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val rootGoogleServices = rootProject.file("google-services.json")
+val appGoogleServices = project.file("google-services.json")
+val hasFirebaseConfig = rootGoogleServices.exists() || appGoogleServices.exists()
+if (rootGoogleServices.exists()) {
+    rootGoogleServices.copyTo(appGoogleServices, overwrite = true)
+}
+if (hasFirebaseConfig) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
@@ -30,11 +40,19 @@ android {
         applicationId = "com.kumkum.home"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "3.0.0"
+        versionCode = 4
+        versionName = "4.0.0"
+
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    if (hasFirebaseConfig) {
+        sourceSets.getByName("main") {
+            java.srcDir("src/fcm/java")
         }
     }
 
@@ -96,6 +114,14 @@ android {
     }
 }
 
+if (hasFirebaseConfig) {
+    androidComponents {
+        onVariants { variant ->
+            variant.sources.manifests.addStaticManifestFile("src/fcm/AndroidManifest.xml")
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -103,6 +129,10 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+
+    if (hasFirebaseConfig) {
+        implementation(libs.firebase.messaging)
+    }
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

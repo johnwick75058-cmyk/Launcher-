@@ -62,7 +62,9 @@
     <string name="settings_title">Settings</string>
     <string name="settings_tab_icons">Icon Packs</string>
     <string name="settings_tab_todo">To Do</string>
+    <string name="settings_tab_music">Music Minutes</string>
     <string name="settings_tab_days">Important Days</string>
+    <string name="settings_tab_vansh">From Vansh</string>
     <string name="customise_subtitle">Choose an icon pack for your home screen, dock and drawer.</string>
     <string name="customise_default_icons">Default icons</string>
     <string name="customise_default_icons_desc">Original app icons inside rounded tiles</string>
@@ -131,6 +133,40 @@
     <string name="notif_rationale_later">Not now</string>
     <string name="notif_channel_name">Important Days</string>
     <string name="notif_channel_desc">Optional reminders 24 hours before and on the morning of important days</string>
+
+    <!-- Music Minutes -->
+    <string name="music_listener_label">Kumkum Home Music Minutes</string>
+    <string name="music_pill_prefix">Music today: </string>
+    <string name="music_pill_unit"> min</string>
+    <string name="music_pill_setup">Tap to set up music minutes</string>
+    <string name="music_detail_title">Music Minutes</string>
+    <string name="music_today_label">Today</string>
+    <string name="music_spotify">Spotify</string>
+    <string name="music_youtube_music">YouTube Music</string>
+    <string name="music_other">Other apps</string>
+    <string name="music_last_7_days">Last 7 days</string>
+    <string name="music_minutes_value">%1$d min</string>
+    <string name="music_setup_title">Why notification access?</string>
+    <string name="music_setup_body">Kumkum Home needs notification access only to know when music is playing. No notifications are read, stored, or sent anywhere — all music minutes stay privately on your phone.</string>
+    <string name="music_setup_button">Open notification access</string>
+    <string name="music_enabled_badge">Tracking active (on phone only)</string>
+    <string name="music_manage_button">Manage notification access</string>
+    <string name="music_settings_error">Could not open notification access settings</string>
+
+    <!-- Big Message from Vansh -->
+    <string name="vansh_from_label">From Vansh</string>
+    <string name="vansh_notif_title">A message from Vansh</string>
+    <string name="vansh_notif_channel_name">Messages from Vansh</string>
+    <string name="vansh_notif_channel_desc">Private lock-screen alert without showing message text</string>
+    <string name="vansh_firebase_connected">Firebase is connected. Only messages from Vansh\'s configured account will appear on your home screen.</string>
+    <string name="vansh_firebase_unconfigured">Firebase is not configured yet. Add google-services.json from the Hamara Khat Firebase project into the project root and rebuild. You can preview the card right now below.</string>
+    <string name="vansh_sender_label">Vansh\'s account ID / UID</string>
+    <string name="vansh_sender_placeholder">Paste Vansh\'s Firebase UID</string>
+    <string name="vansh_save_sender">Save account</string>
+    <string name="vansh_sender_saved">Saved Vansh\'s account ID</string>
+    <string name="vansh_send_test">Send test message</string>
+    <string name="vansh_test_message">Miss you, Kumkum! Drink some water.</string>
+    <string name="vansh_hamara_khat_missing">Hamara Khat is not installed on this phone</string>
 
     <!-- General -->
     <string name="cd_close">Close</string>

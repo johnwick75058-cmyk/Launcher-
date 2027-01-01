@@ -6,10 +6,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kumkum.home.model.CustomIconSpec
+import com.kumkum.home.model.DailyMusicStats
 import com.kumkum.home.model.ImportantDay
 import com.kumkum.home.model.LauncherLayoutState
+import com.kumkum.home.model.MusicSource
+import com.kumkum.home.model.MusicTrackerData
 import com.kumkum.home.model.PlacedWidget
 import com.kumkum.home.model.TodoItem
+import com.kumkum.home.model.VanshMessage
 import com.kumkum.home.model.WidgetKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -25,7 +29,10 @@ data class LauncherPreferences(
     val layout: LauncherLayoutState? = null,
     val todoTasks: List<TodoItem> = emptyList(),
     val importantDays: List<ImportantDay> = emptyList(),
-    val askedNotificationPermission: Boolean = false
+    val askedNotificationPermission: Boolean = false,
+    val musicData: MusicTrackerData = MusicTrackerData(),
+    val vanshMessage: VanshMessage? = null,
+    val vanshSenderAccount: String = ""
 )
 
 class PreferencesStore(context: Context) {
@@ -38,6 +45,9 @@ class PreferencesStore(context: Context) {
         val TODO_TASKS_JSON = stringPreferencesKey("todo_tasks_json")
         val IMPORTANT_DAYS_JSON = stringPreferencesKey("important_days_json")
         val ASKED_NOTIF_PERMISSION = booleanPreferencesKey("asked_notification_permission")
+        val MUSIC_DATA_JSON = stringPreferencesKey("music_data_json")
+        val VANSH_MESSAGE_JSON = stringPreferencesKey("vansh_message_json")
+        val VANSH_SENDER_ACCOUNT = stringPreferencesKey("vansh_sender_account")
     }
 
     val preferencesFlow: Flow<LauncherPreferences> = dataStore.data.map { prefs ->
@@ -47,18 +57,18 @@ class PreferencesStore(context: Context) {
             layout = decodeLayout(prefs[Keys.LAYOUT_JSON]),
             todoTasks = TodoLogic.sortTasks(decodeTodos(prefs[Keys.TODO_TASKS_JSON])),
             importantDays = decodeImportantDays(prefs[Keys.IMPORTANT_DAYS_JSON]),
-            askedNotificationPermission = prefs[Keys.ASKED_NOTIF_PERMISSION] ?: false
+            askedNotificationPermission = prefs[Keys.ASKED_NOTIF_PERMISSION] ?: false,
+            musicData = decodeMusicData(prefs[Keys.MUSIC_DATA_JSON]),
+            vanshMessage = decodeVanshMessage(prefs[Keys.VANSH_MESSAGE_JSON]),
+            vanshSenderAccount = prefs[Keys.VANSH_SENDER_ACCOUNT].orEmpty()
         )
     }
 
-    suspend fun getImportantDaysOnce(): List<ImportantDay> {
-        return preferencesFlow.first().importantDays
-    }
+    suspend fun getImportantDaysOnce(): List<ImportantDay> = preferencesFlow.first().importantDays
+    suspend fun getVanshSenderAccountOnce(): String = preferencesFlow.first().vanshSenderAccount
 
     suspend fun setSelectedIconPack(packPackage: String) {
-        dataStore.edit { prefs ->
-            prefs[Keys.SELECTED_ICON_PACK] = packPackage
-        }
+        dataStore.edit { it[Keys.SELECTED_ICON_PACK] = packPackage }
     }
 
     suspend fun setCustomIcon(componentKey: String, spec: CustomIconSpec) {
@@ -90,27 +100,41 @@ class PreferencesStore(context: Context) {
     }
 
     suspend fun saveLayout(layout: LauncherLayoutState) {
-        dataStore.edit { prefs ->
-            prefs[Keys.LAYOUT_JSON] = encodeLayout(layout)
-        }
+        dataStore.edit { it[Keys.LAYOUT_JSON] = encodeLayout(layout) }
     }
 
     suspend fun saveTodos(tasks: List<TodoItem>) {
-        dataStore.edit { prefs ->
-            prefs[Keys.TODO_TASKS_JSON] = encodeTodos(tasks)
-        }
+        dataStore.edit { it[Keys.TODO_TASKS_JSON] = encodeTodos(tasks) }
     }
 
     suspend fun saveImportantDays(days: List<ImportantDay>) {
-        dataStore.edit { prefs ->
-            prefs[Keys.IMPORTANT_DAYS_JSON] = encodeImportantDays(days)
-        }
+        dataStore.edit { it[Keys.IMPORTANT_DAYS_JSON] = encodeImportantDays(days) }
     }
 
     suspend fun markNotificationPermissionAsked() {
+        dataStore.edit { it[Keys.ASKED_NOTIF_PERMISSION] = true }
+    }
+
+    suspend fun updateMusicData(transform: (MusicTrackerData) -> MusicTrackerData) {
         dataStore.edit { prefs ->
-            prefs[Keys.ASKED_NOTIF_PERMISSION] = true
+            val existing = decodeMusicData(prefs[Keys.MUSIC_DATA_JSON])
+            val updated = transform(existing)
+            prefs[Keys.MUSIC_DATA_JSON] = encodeMusicData(updated)
         }
+    }
+
+    suspend fun saveVanshMessage(message: VanshMessage?) {
+        dataStore.edit { prefs ->
+            if (message == null) {
+                prefs.remove(Keys.VANSH_MESSAGE_JSON)
+            } else {
+                prefs[Keys.VANSH_MESSAGE_JSON] = encodeVanshMessage(message)
+            }
+        }
+    }
+
+    suspend fun saveVanshSenderAccount(account: String) {
+        dataStore.edit { it[Keys.VANSH_SENDER_ACCOUNT] = account.trim() }
     }
 
     private fun encodeCustomIcons(map: Map<String, CustomIconSpec>): String {
@@ -179,9 +203,7 @@ class PreferencesStore(context: Context) {
 
             val hiddenArr = obj.optJSONArray("hiddenPages") ?: JSONArray()
             val hidden = LinkedHashSet<Int>()
-            for (i in 0 until hiddenArr.length()) {
-                hidden.add(hiddenArr.optInt(i))
-            }
+            for (i in 0 until hiddenArr.length()) hidden.add(hiddenArr.optInt(i))
 
             val removedArr = obj.optJSONArray("removed") ?: JSONArray()
             val removed = LinkedHashSet<String>()
@@ -253,15 +275,7 @@ class PreferencesStore(context: Context) {
                 val text = obj.optString("text")
                 if (id.isBlank() || text.isBlank()) continue
                 val completedAt = if (obj.has("completedAt")) obj.optLong("completedAt") else null
-                result.add(
-                    TodoItem(
-                        id = id,
-                        text = text,
-                        isDone = obj.optBoolean("done", false),
-                        createdAt = obj.optLong("createdAt", 0L),
-                        completedAt = completedAt
-                    )
-                )
+                result.add(TodoItem(id, text, obj.optBoolean("done", false), obj.optLong("createdAt", 0L), completedAt))
             }
             result
         } catch (_: Exception) {
@@ -298,8 +312,6 @@ class PreferencesStore(context: Context) {
                 val id = obj.optString("id")
                 val title = obj.optString("title")
                 if (id.isBlank() || title.isBlank()) continue
-                val hour = if (obj.has("hour")) obj.optInt("hour") else null
-                val minute = if (obj.has("minute")) obj.optInt("minute") else null
                 result.add(
                     ImportantDay(
                         id = id,
@@ -307,8 +319,8 @@ class PreferencesStore(context: Context) {
                         year = obj.optInt("year", 2027),
                         month = obj.optInt("month", 1).coerceIn(1, 12),
                         dayOfMonth = obj.optInt("dayOfMonth", 1).coerceIn(1, 31),
-                        hour = hour,
-                        minute = minute,
+                        hour = if (obj.has("hour")) obj.optInt("hour") else null,
+                        minute = if (obj.has("minute")) obj.optInt("minute") else null,
                         notifyEnabled = obj.optBoolean("notify", false)
                     )
                 )
@@ -316,6 +328,81 @@ class PreferencesStore(context: Context) {
             result
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    private fun encodeMusicData(data: MusicTrackerData): String {
+        val obj = JSONObject()
+        val daysObj = JSONObject()
+        data.days.forEach { (key, stats) ->
+            daysObj.put(
+                key,
+                JSONObject().apply {
+                    put("spotify", stats.spotifyMs)
+                    put("ytMusic", stats.ytMusicMs)
+                    put("other", stats.otherMs)
+                    put("total", stats.totalMs)
+                }
+            )
+        }
+        obj.put("days", daysObj)
+        if (data.activeSource != null) obj.put("activeSource", data.activeSource.name)
+        if (data.activeSinceMillis != null) obj.put("activeSince", data.activeSinceMillis)
+        return obj.toString()
+    }
+
+    private fun decodeMusicData(raw: String?): MusicTrackerData {
+        if (raw.isNullOrBlank()) return MusicTrackerData()
+        return try {
+            val obj = JSONObject(raw)
+            val daysObj = obj.optJSONObject("days") ?: JSONObject()
+            val map = LinkedHashMap<String, DailyMusicStats>()
+            val keys = daysObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val d = daysObj.optJSONObject(key) ?: continue
+                map[key] = DailyMusicStats(
+                    dateKey = key,
+                    spotifyMs = d.optLong("spotify", 0L).coerceAtLeast(0L),
+                    ytMusicMs = d.optLong("ytMusic", 0L).coerceAtLeast(0L),
+                    otherMs = d.optLong("other", 0L).coerceAtLeast(0L),
+                    totalMs = d.optLong("total", 0L).coerceAtLeast(0L)
+                )
+            }
+            val activeSource = obj.optString("activeSource", "").takeIf { it.isNotBlank() }?.let {
+                try { MusicSource.valueOf(it) } catch (_: Exception) { null }
+            }
+            val activeSince = if (obj.has("activeSince")) obj.optLong("activeSince") else null
+            MusicTrackerData(days = map, activeSource = activeSource, activeSinceMillis = activeSince)
+        } catch (_: Exception) {
+            MusicTrackerData()
+        }
+    }
+
+    private fun encodeVanshMessage(msg: VanshMessage): String {
+        return JSONObject().apply {
+            put("id", msg.id)
+            put("text", msg.text)
+            put("receivedAt", msg.receivedAtMillis)
+            put("expiresAt", msg.expiresAtMillis)
+        }.toString()
+    }
+
+    private fun decodeVanshMessage(raw: String?): VanshMessage? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val obj = JSONObject(raw)
+            val id = obj.optString("id")
+            val text = obj.optString("text")
+            if (id.isBlank() || text.isBlank()) return null
+            VanshMessage(
+                id = id,
+                text = text,
+                receivedAtMillis = obj.optLong("receivedAt", 0L),
+                expiresAtMillis = obj.optLong("expiresAt", 0L)
+            )
+        } catch (_: Exception) {
+            null
         }
     }
 }

@@ -3,6 +3,7 @@ package com.kumkum.home.ui.overlays
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,33 +46,39 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kumkum.home.BuildConfig
 import com.kumkum.home.R
 import com.kumkum.home.data.IconPackManager
 import com.kumkum.home.model.IconPackInfo
 import com.kumkum.home.model.ImportantDay
+import com.kumkum.home.model.MusicTrackerData
 import com.kumkum.home.model.TodoItem
+import com.kumkum.home.music.MusicMinutesLogic
 import com.kumkum.home.ui.components.CheckVectorIcon
 import com.kumkum.home.ui.components.CloseVectorIcon
 import com.kumkum.home.ui.components.GlassContainer
+import com.kumkum.home.ui.components.MusicNoteVectorIcon
 import com.kumkum.home.ui.components.PaletteVectorIcon
 import com.kumkum.home.ui.components.PlusVectorIcon
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.ui.theme.concentricRadius
+import com.kumkum.home.ui.widgets.HeartGlyph
 import com.kumkum.home.ui.widgets.TodoTaskRow
 
 enum class SettingsTab {
     ICON_PACKS,
     TODO,
-    IMPORTANT_DAYS
+    MUSIC_MINUTES,
+    IMPORTANT_DAYS,
+    VANSH_MESSAGE
 }
 
 /**
- * Unified concentric pink glass Settings hub (opened from Customise or tapping the
- * Important Day reminder banner): Icon Packs, To Do, and Important Days.
+ * Unified concentric pink glass Settings hub covering Icon Packs, To Do,
+ * Music Minutes, Important Days, and Big Message from Vansh.
  */
 @Composable
 fun CustomiseOverlay(
@@ -76,14 +87,20 @@ fun CustomiseOverlay(
     selectedPackPackage: String,
     todos: List<TodoItem>,
     importantDays: List<ImportantDay>,
+    musicData: MusicTrackerData,
+    hasNotificationAccess: Boolean,
+    vanshSenderAccount: String,
     nowMillis: Long,
     onSelectPack: (String) -> Unit,
     onOpenAddTodo: () -> Unit,
     onToggleTodo: (String) -> Unit,
     onDeleteTodo: (String) -> Unit,
+    onOpenNotificationAccess: () -> Unit,
     onSaveImportantDay: (ImportantDay) -> Unit,
     onDeleteImportantDay: (ImportantDay) -> Unit,
     onRequestNotificationPermission: (onProceed: () -> Unit) -> Unit,
+    onSaveVanshSenderAccount: (String) -> Unit,
+    onSendTestVanshMessage: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
@@ -175,7 +192,7 @@ fun CustomiseOverlay(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Concentric 3-tab switcher
+                // Horizontally scrollable concentric tab pills so every full label stays readable
                 val tabTrackShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
                 val tabPillShape = RoundedCornerShape(
                     concentricRadius(ConcentricMetrics.SheetInnerRadius, 4.dp, 1.dp)
@@ -186,30 +203,25 @@ fun CustomiseOverlay(
                         .clip(tabTrackShape)
                         .background(Color.White.copy(alpha = 0.12f))
                         .border(1.dp, Color.White.copy(alpha = 0.20f), tabTrackShape)
+                        .horizontalScroll(rememberScrollState())
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    SettingsSegmentPill(
-                        label = stringResource(R.string.settings_tab_icons),
-                        selected = activeTab == SettingsTab.ICON_PACKS,
-                        shape = tabPillShape,
-                        onClick = { activeTab = SettingsTab.ICON_PACKS },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SettingsSegmentPill(
-                        label = stringResource(R.string.settings_tab_todo),
-                        selected = activeTab == SettingsTab.TODO,
-                        shape = tabPillShape,
-                        onClick = { activeTab = SettingsTab.TODO },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SettingsSegmentPill(
-                        label = stringResource(R.string.settings_tab_days),
-                        selected = activeTab == SettingsTab.IMPORTANT_DAYS,
-                        shape = tabPillShape,
-                        onClick = { activeTab = SettingsTab.IMPORTANT_DAYS },
-                        modifier = Modifier.weight(1f)
-                    )
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_icons), activeTab == SettingsTab.ICON_PACKS, tabPillShape) {
+                        activeTab = SettingsTab.ICON_PACKS
+                    }
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_todo), activeTab == SettingsTab.TODO, tabPillShape) {
+                        activeTab = SettingsTab.TODO
+                    }
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_music), activeTab == SettingsTab.MUSIC_MINUTES, tabPillShape) {
+                        activeTab = SettingsTab.MUSIC_MINUTES
+                    }
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_days), activeTab == SettingsTab.IMPORTANT_DAYS, tabPillShape) {
+                        activeTab = SettingsTab.IMPORTANT_DAYS
+                    }
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_vansh), activeTab == SettingsTab.VANSH_MESSAGE, tabPillShape) {
+                        activeTab = SettingsTab.VANSH_MESSAGE
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -355,6 +367,15 @@ fun CustomiseOverlay(
                         }
                     }
 
+                    SettingsTab.MUSIC_MINUTES -> {
+                        MusicMinutesSettingsTab(
+                            musicData = musicData,
+                            hasAccess = hasNotificationAccess,
+                            nowMillis = nowMillis,
+                            onOpenAccessSettings = onOpenNotificationAccess
+                        )
+                    }
+
                     SettingsTab.IMPORTANT_DAYS -> {
                         ImportantDaysTabContent(
                             days = importantDays,
@@ -364,8 +385,267 @@ fun CustomiseOverlay(
                             onRequestNotificationPermission = onRequestNotificationPermission
                         )
                     }
+
+                    SettingsTab.VANSH_MESSAGE -> {
+                        VanshSettingsTab(
+                            savedSenderAccount = vanshSenderAccount,
+                            onSaveSenderAccount = onSaveVanshSenderAccount,
+                            onSendTestMessage = onSendTestVanshMessage
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MusicMinutesSettingsTab(
+    musicData: MusicTrackerData,
+    hasAccess: Boolean,
+    nowMillis: Long,
+    onOpenAccessSettings: () -> Unit
+) {
+    val todayStats = remember(musicData, nowMillis) {
+        MusicMinutesLogic.liveStatsForToday(musicData, nowMillis)
+    }
+    val totalMin = MusicMinutesLogic.msToMinutes(todayStats.totalMs)
+    val cardShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.24f), cardShape)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MusicNoteVectorIcon(Color.White, Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.music_setup_title),
+                    style = TextStyle(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = Color.White
+                    )
+                )
+            }
+            Text(
+                text = stringResource(R.string.music_setup_body),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = KumkumColors.TextSecondary
+                )
+            )
+            if (hasAccess) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF3FA36C)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CheckVectorIcon(Color.White, Modifier.size(11.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.music_enabled_badge) +
+                            " • " + stringResource(R.string.music_minutes_value, totalMin),
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            color = Color.White
+                        )
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(cardShape)
+                .background(if (hasAccess) Color.White.copy(alpha = 0.18f) else Color.White)
+                .border(1.dp, Color.White.copy(alpha = 0.32f), cardShape)
+                .clickable(onClick = onOpenAccessSettings),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(
+                    if (hasAccess) R.string.music_manage_button else R.string.music_setup_button
+                ),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = if (hasAccess) Color.White else KumkumColors.ButtonPrimaryText
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun VanshSettingsTab(
+    savedSenderAccount: String,
+    onSaveSenderAccount: (String) -> Unit,
+    onSendTestMessage: () -> Unit
+) {
+    var senderDraft by remember(savedSenderAccount) { mutableStateOf(savedSenderAccount) }
+    val cardShape = RoundedCornerShape(ConcentricMetrics.SheetInnerRadius)
+    val innerShape = RoundedCornerShape(ConcentricMetrics.SheetInnerBadgeRadius)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.24f), cardShape)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HeartGlyph(1f, Color(0xFFFF6D9E), Color.White, Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.vansh_from_label),
+                    style = TextStyle(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = Color.White
+                    )
+                )
+            }
+            Text(
+                text = stringResource(
+                    if (BuildConfig.FIREBASE_CONFIGURED) {
+                        R.string.vansh_firebase_connected
+                    } else {
+                        R.string.vansh_firebase_unconfigured
+                    }
+                ),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = KumkumColors.TextSecondary
+                )
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(Color.White.copy(alpha = 0.11f))
+                .border(1.dp, Color.White.copy(alpha = 0.20f), cardShape)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.vansh_sender_label),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = Color.White
+                )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clip(innerShape)
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .border(1.dp, Color.White.copy(alpha = 0.30f), innerShape)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (senderDraft.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.vansh_sender_placeholder),
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 13.sp,
+                            color = Color.White.copy(alpha = 0.65f)
+                        )
+                    )
+                }
+                BasicTextField(
+                    value = senderDraft,
+                    onValueChange = { senderDraft = it },
+                    singleLine = true,
+                    cursorBrush = SolidColor(Color.White),
+                    textStyle = TextStyle(
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 14.sp,
+                        color = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .clip(innerShape)
+                    .background(Color.White.copy(alpha = 0.20f))
+                    .clickable { onSaveSenderAccount(senderDraft.trim()) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.vansh_save_sender),
+                    style = TextStyle(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = Color.White
+                    )
+                )
+            }
+        }
+
+        // Local preview trigger requested when Firebase isn't configured yet
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .clip(cardShape)
+                .background(Color.White)
+                .clickable(onClick = onSendTestMessage),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.vansh_send_test),
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = KumkumColors.ButtonPrimaryText
+                )
+            )
         }
     }
 }
@@ -375,22 +655,20 @@ private fun SettingsSegmentPill(
     label: String,
     selected: Boolean,
     shape: RoundedCornerShape,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .height(34.dp)
             .clip(shape)
             .background(if (selected) Color.White else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             style = TextStyle(
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,

@@ -79,15 +79,18 @@ import com.kumkum.home.model.CustomIconSpec
 import com.kumkum.home.model.LauncherLayoutState
 import com.kumkum.home.model.PlacedWidget
 import com.kumkum.home.model.TodoItem
+import com.kumkum.home.model.VanshMessage
 import com.kumkum.home.ui.components.AppIconItem
 import com.kumkum.home.ui.components.GalleryVectorIcon
 import com.kumkum.home.ui.components.GlassContainer
 import com.kumkum.home.ui.components.ImportantDayBanner
+import com.kumkum.home.ui.components.MusicMinutesPill
 import com.kumkum.home.ui.components.PagesVectorIcon
 import com.kumkum.home.ui.components.PaletteVectorIcon
 import com.kumkum.home.ui.components.PlusVectorIcon
 import com.kumkum.home.ui.components.RollingClockHeader
 import com.kumkum.home.ui.components.SlidingPageIndicator
+import com.kumkum.home.ui.components.VanshMessageCard
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.ui.theme.concentricRadius
@@ -114,13 +117,16 @@ private data class DragPayload(
 )
 
 /**
- * iOS-style home screen keeping Versions 1-2 intact and adding Version 3 widgets
- * (real AppWidgetHost + built-in To Do widget) and the Important Day pulsing glass banner.
+ * iOS-style home screen keeping Versions 1-3 intact and adding Version 4 Music Minutes pill
+ * under the clock and the Big Message from Vansh glass card at top.
  */
 @Composable
 fun HomeScreen(
     nowMillis: Long,
     activeReminders: List<ActiveReminder>,
+    activeVanshMessage: VanshMessage?,
+    hasMusicAccess: Boolean,
+    todayMusicMinutes: Int,
     layout: LauncherLayoutState,
     appsByKey: Map<String, AppEntry>,
     appRepository: AppRepository,
@@ -138,6 +144,9 @@ fun HomeScreen(
     onOpenImportantDays: () -> Unit,
     onOpenWallpaperPicker: () -> Unit,
     onOpenEditPages: () -> Unit,
+    onMusicPillClick: () -> Unit,
+    onVanshMessageTap: () -> Unit,
+    onVanshMessageDismiss: (String) -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry) -> Unit,
     onRemoveFromHome: (String) -> Unit,
@@ -259,9 +268,10 @@ fun HomeScreen(
                 .semantics { contentDescription = drawerHint },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top area: Edit Mode menu OR Important Day banner + compact clock OR full clock
+            // Top area: Edit Mode menu OR Vansh message card OR Important Day banner OR full clock + Music pill
             val headerState = when {
-                isEditing -> 2
+                isEditing -> 3
+                activeVanshMessage != null -> 2
                 activeReminders.isNotEmpty() -> 1
                 else -> 0
             }
@@ -280,7 +290,7 @@ fun HomeScreen(
                     label = "homeTopHeader"
                 ) { mode ->
                     when (mode) {
-                        2 -> {
+                        3 -> {
                             EditModeGlassMenu(
                                 onAddWidget = onOpenAddWidget,
                                 onCustomise = onOpenCustomise,
@@ -288,6 +298,33 @@ fun HomeScreen(
                                 onEditPages = onOpenEditPages,
                                 onDone = onExitEditMode
                             )
+                        }
+
+                        2 -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                activeVanshMessage?.let { msg ->
+                                    VanshMessageCard(
+                                        message = msg,
+                                        onTap = onVanshMessageTap,
+                                        onDismiss = onVanshMessageDismiss
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                RollingClockHeader(
+                                    nowMillis = nowMillis,
+                                    compact = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                MusicMinutesPill(
+                                    hasAccess = hasMusicAccess,
+                                    todayMinutes = todayMusicMinutes,
+                                    onClick = onMusicPillClick
+                                )
+                            }
                         }
 
                         1 -> {
@@ -305,20 +342,32 @@ fun HomeScreen(
                                     compact = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                MusicMinutesPill(
+                                    hasAccess = hasMusicAccess,
+                                    todayMinutes = todayMusicMinutes,
+                                    onClick = onMusicPillClick
+                                )
                             }
                         }
 
                         else -> {
-                            Box(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(162.dp),
-                                contentAlignment = Alignment.Center
+                                    .padding(top = 12.dp, bottom = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 RollingClockHeader(
                                     nowMillis = nowMillis,
                                     compact = false,
                                     modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                MusicMinutesPill(
+                                    hasAccess = hasMusicAccess,
+                                    todayMinutes = todayMusicMinutes,
+                                    onClick = onMusicPillClick
                                 )
                             }
                         }

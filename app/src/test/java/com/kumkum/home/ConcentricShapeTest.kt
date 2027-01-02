@@ -22,12 +22,12 @@ class ConcentricShapeTest {
     }
 
     @Test
-    fun sharedMetricsSatisfyDesignMdV7ConcentricRule() {
+    fun sharedMetricsSatisfyDesignMdV8ConcentricRule() {
         assertEquals(36.dp, ConcentricMetrics.DockOuterRadius)
         assertEquals(23.dp, ConcentricMetrics.DockIconRadius)
 
         assertEquals(50.dp, ConcentricMetrics.ButtonHeight)
-        assertEquals(14.dp, ConcentricMetrics.ButtonRadius)
+        assertEquals(25.dp, ConcentricMetrics.ButtonRadius)
         assertEquals(25.dp, ConcentricMetrics.SearchPillRadius)
         assertEquals(20.dp, ConcentricMetrics.SearchClearRadius)
 

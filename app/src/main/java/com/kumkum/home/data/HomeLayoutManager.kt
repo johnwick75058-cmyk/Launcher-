@@ -21,17 +21,30 @@ object HomeLayoutManager {
 
         if (saved == null) {
             val dockApps = DockResolver.resolveDockApps(allApps, dockCandidates)
-            val gridApps = DockResolver.resolveHomeGridApps(allApps, dockApps)
-            val pages = if (gridApps.isEmpty()) {
-                listOf(emptyList())
+            val curatedGrid = DockResolver.resolveFirstRunHomeGridApps(allApps, dockApps, dockCandidates)
+            val placedDockKeys = dockApps.map { it.componentKey }.take(MAX_DOCK_SLOTS)
+
+            val page0Keys = if (curatedGrid.isNotEmpty()) {
+                curatedGrid.map { it.componentKey }.take(safePageSize)
             } else {
-                gridApps.map { it.componentKey }.chunked(safePageSize)
+                // Fallback when none of the curated apps are installed (e.g. blank emulator)
+                DockResolver.resolveHomeGridApps(allApps, dockApps)
+                    .map { it.componentKey }
+                    .take(safePageSize)
             }
+
+            val placedOnHome = HashSet<String>().apply {
+                addAll(placedDockKeys)
+                addAll(page0Keys)
+            }
+            val offHomeKeys = allApps.map { it.componentKey }
+                .filterTo(LinkedHashSet()) { it !in placedOnHome }
+
             return LauncherLayoutState(
-                dockKeys = dockApps.map { it.componentKey }.take(MAX_DOCK_SLOTS),
-                pages = pages,
+                dockKeys = placedDockKeys,
+                pages = listOf(page0Keys),
                 hiddenPageIndices = emptySet(),
-                removedKeys = emptySet()
+                removedKeys = offHomeKeys
             )
         }
 
@@ -119,6 +132,40 @@ object HomeLayoutManager {
             mutablePages.add(mutableListOf(componentKey))
         }
 
+        return state.copy(
+            pages = mutablePages,
+            removedKeys = state.removedKeys - componentKey
+        )
+    }
+
+    /**
+     * Adds an app directly to [targetPageIndex] (falling back to next available page if full).
+     */
+    fun addToHomeOnPage(
+        state: LauncherLayoutState,
+        componentKey: String,
+        targetPageIndex: Int,
+        pageSize: Int
+    ): LauncherLayoutState {
+        if (isOnHome(state, componentKey)) {
+            return state.copy(removedKeys = state.removedKeys - componentKey)
+        }
+        val safePageSize = pageSize.coerceAtLeast(4)
+        val mutablePages = state.pages.map { it.toMutableList() }.toMutableList()
+        while (mutablePages.size <= targetPageIndex) {
+            mutablePages.add(mutableListOf())
+        }
+        val preferred = mutablePages[targetPageIndex]
+        if (preferred.size < safePageSize) {
+            preferred.add(componentKey)
+        } else {
+            val nextOpen = mutablePages.indices.firstOrNull { mutablePages[it].size < safePageSize }
+            if (nextOpen != null) {
+                mutablePages[nextOpen].add(componentKey)
+            } else {
+                mutablePages.add(mutableListOf(componentKey))
+            }
+        }
         return state.copy(
             pages = mutablePages,
             removedKeys = state.removedKeys - componentKey
@@ -277,12 +324,16 @@ object HomeLayoutManager {
         val updated = state.widgets.map { w ->
             if (w.id == widgetId) {
                 val safeCol = colSpan.coerceIn(1, 4)
-                val safeRow = rowSpan.coerceIn(1, 4)
+                val safeRow = rowSpan.coerceIn(1, 5)
                 val updatedKind = when (w.kind) {
                     com.kumkum.home.model.WidgetKind.TODO_SMALL,
-                    com.kumkum.home.model.WidgetKind.TODO_WIDE -> {
-                        if (safeCol >= 3) com.kumkum.home.model.WidgetKind.TODO_WIDE
-                        else com.kumkum.home.model.WidgetKind.TODO_SMALL
+                    com.kumkum.home.model.WidgetKind.TODO_WIDE,
+                    com.kumkum.home.model.WidgetKind.TODO_LARGE,
+                    com.kumkum.home.model.WidgetKind.TODO_XLARGE -> when {
+                        safeCol >= 3 && safeRow >= 5 -> com.kumkum.home.model.WidgetKind.TODO_XLARGE
+                        safeCol >= 3 && safeRow >= 4 -> com.kumkum.home.model.WidgetKind.TODO_LARGE
+                        safeCol >= 3 -> com.kumkum.home.model.WidgetKind.TODO_WIDE
+                        else -> com.kumkum.home.model.WidgetKind.TODO_SMALL
                     }
                     com.kumkum.home.model.WidgetKind.APP_WIDGET -> w.kind
                 }

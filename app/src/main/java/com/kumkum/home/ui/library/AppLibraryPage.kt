@@ -107,10 +107,12 @@ fun AppLibraryPage(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = Spacing.ScreenMargin)
     ) {
         GlassContainer(
-            cornerRadius = 16.dp,
+            cornerRadius = ConcentricMetrics.SearchPillRadius,
             borderWidth = 0.75.dp,
             topTint = KumkumColors.SearchGlassTop,
             bottomTint = KumkumColors.SearchGlassBottom,
@@ -200,7 +202,7 @@ fun AppLibraryPage(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
-                    contentPadding = PaddingValues(bottom = Spacing.Md),
+                    contentPadding = PaddingValues(bottom = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
                     modifier = Modifier.fillMaxSize()
@@ -228,7 +230,7 @@ fun AppLibraryPage(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = Spacing.Xl),
+                contentPadding = PaddingValues(bottom = 44.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.Lg),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Lg),
                 modifier = Modifier.fillMaxSize()

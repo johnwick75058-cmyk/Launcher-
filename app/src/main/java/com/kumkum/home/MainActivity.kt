@@ -95,6 +95,7 @@ import com.kumkum.home.ui.components.MusicMinutesDetailOverlay
 import com.kumkum.home.ui.components.ShootingStarsSky
 import com.kumkum.home.ui.home.HomeScreen
 import com.kumkum.home.ui.library.AppLibraryCategorySheet
+import com.kumkum.home.ui.overlays.AddAppsOverlay
 import com.kumkum.home.ui.overlays.CustomiseOverlay
 import com.kumkum.home.ui.overlays.EditPagesOverlay
 import com.kumkum.home.ui.overlays.IconActionMenuOverlay
@@ -145,6 +146,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
+        requestPreferred90Hz()
 
         appWidgetHost = AppWidgetHost(applicationContext, APPWIDGET_HOST_ID)
         appWidgetManager = AppWidgetManager.getInstance(applicationContext)
@@ -165,6 +167,37 @@ class MainActivity : ComponentActivity() {
                     homePressCounter = homePressSignal.intValue
                 )
             }
+        }
+    }
+
+    /**
+     * Politely prefers the 90Hz display mode at the current resolution (e.g. Samsung Galaxy A33)
+     * without crashing on devices locked to 60Hz or custom OEM display managers.
+     */
+    private fun requestPreferred90Hz() {
+        try {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+            val currentMode = activeDisplay.mode
+            val modes = activeDisplay.supportedModes
+            val targetMode = modes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight &&
+                        it.refreshRate >= 89f
+                }
+                .minByOrNull { kotlin.math.abs(it.refreshRate - 90f) }
+            if (targetMode != null) {
+                val attrs = window.attributes
+                attrs.preferredDisplayModeId = targetMode.modeId
+                window.attributes = attrs
+            }
+        } catch (_: Exception) {
+            // Leave default refresh rate on restricted OEM displays
         }
     }
 
@@ -286,6 +319,7 @@ private fun KumkumLauncherApp(
     var menuAppBounds by remember { mutableStateOf<Rect?>(null) }
     var pickerApp by remember { mutableStateOf<AppEntry?>(null) }
     var settingsTab by remember { mutableStateOf<SettingsTab?>(null) }
+    var showAddApps by remember { mutableStateOf(false) }
     var showWallpaperPicker by remember { mutableStateOf(false) }
     var showEditPages by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }
@@ -680,6 +714,11 @@ private fun KumkumLauncherApp(
             preferencesStore.saveTodos(TodoLogic.deleteTask(prefs.todoTasks, taskId))
         }
     }
+    val onReorderTodo: (String, String) -> Unit = { draggedId, targetId ->
+        scope.launch {
+            preferencesStore.saveTodos(TodoLogic.reorderTask(prefs.todoTasks, draggedId, targetId))
+        }
+    }
     val onAddTodo: (String) -> Unit = { text ->
         showAddTodoDialog = false
         scope.launch {
@@ -715,8 +754,8 @@ private fun KumkumLauncherApp(
 
     val showNotifRationale = pendingNotifCallback != null && !prefs.askedNotificationPermission
     val hasAnyOverlay = menuApp != null || pickerApp != null || settingsTab != null ||
-        showWallpaperPicker || showEditPages || showWidgetPicker || showAddTodoDialog ||
-        showMusicDetail || showNotifRationale || openLibraryCategory != null
+        showAddApps || showWallpaperPicker || showEditPages || showWidgetPicker ||
+        showAddTodoDialog || showMusicDetail || showNotifRationale || openLibraryCategory != null
 
     val sheetBehindScale by animateFloatAsState(
         targetValue = if (hasAnyOverlay) 0.92f else 1f,
@@ -777,6 +816,7 @@ private fun KumkumLauncherApp(
                         pickerApp != null -> pickerApp = null
                         menuApp != null -> { menuApp = null; menuAppBounds = null }
                         openLibraryCategory != null -> openLibraryCategory = null
+                        showAddApps -> showAddApps = false
                         showWallpaperPicker -> showWallpaperPicker = false
                         showWidgetPicker -> showWidgetPicker = false
                         settingsTab != null -> settingsTab = null
@@ -830,6 +870,7 @@ private fun KumkumLauncherApp(
                                 if (!hasAnyOverlay && !isStudying) isEditing = true
                             },
                             onExitEditMode = { isEditing = false },
+                            onOpenAddApps = { showAddApps = true },
                             onOpenAddWidget = { showWidgetPicker = true },
                             onOpenCustomise = { settingsTab = SettingsTab.ICON_PACKS },
                             onOpenImportantDays = { settingsTab = SettingsTab.IMPORTANT_DAYS },
@@ -894,6 +935,7 @@ private fun KumkumLauncherApp(
                             },
                             onToggleTodo = onToggleTodo,
                             onDeleteTodo = onDeleteTodo,
+                            onReorderTodo = onReorderTodo,
                             onOpenAddTodo = { showAddTodoDialog = true },
                             onRemoveWidget = { widget ->
                                 if (widget.kind == WidgetKind.APP_WIDGET) deleteWidgetIdSafely(widget.appWidgetId)
@@ -959,6 +1001,38 @@ private fun KumkumLauncherApp(
                         )
                     }
 
+                    // Add Apps picker overlay (opened from Edit Mode > Add Apps)
+                    AnimatedVisibility(
+                        visible = showAddApps,
+                        enter = fadeIn(tween(200, easing = IosEaseOut)),
+                        exit = fadeOut(tween(160, easing = IosEaseOut))
+                    ) {
+                        AddAppsOverlay(
+                            allApps = allApps,
+                            layout = layoutState,
+                            appRepository = appRepository,
+                            activePackPackage = prefs.selectedIconPack,
+                            customIcons = prefs.customIcons,
+                            iconVersion = iconVersion,
+                            onAddApp = { app ->
+                                persistLayout(
+                                    HomeLayoutManager.addToHomeOnPage(
+                                        layoutState,
+                                        app.componentKey,
+                                        currentHomePageIndex,
+                                        gridPageSize
+                                    )
+                                )
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.toast_added_to_home),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            onDismiss = { showAddApps = false }
+                        )
+                    }
+
                     // Wallpaper Picker overlay (opened from Edit Mode > Edit Wallpaper)
                     AnimatedVisibility(
                         visible = showWallpaperPicker,
@@ -989,13 +1063,19 @@ private fun KumkumLauncherApp(
                             appWidgetManager = appWidgetManager,
                             onPickBuiltInTodo = { kind ->
                                 showWidgetPicker = false
-                                val colSpan = if (kind == WidgetKind.TODO_WIDE) 4 else 2
+                                val (colSpan, rowSpan) = when (kind) {
+                                    WidgetKind.TODO_SMALL -> 2 to 2
+                                    WidgetKind.TODO_WIDE -> 4 to 2
+                                    WidgetKind.TODO_LARGE -> 4 to 4
+                                    WidgetKind.TODO_XLARGE -> 4 to 5
+                                    WidgetKind.APP_WIDGET -> 2 to 2
+                                }
                                 val placed = PlacedWidget(
                                     id = UUID.randomUUID().toString(),
                                     kind = kind,
                                     pageIndex = currentHomePageIndex,
                                     colSpan = colSpan,
-                                    rowSpan = 2
+                                    rowSpan = rowSpan
                                 )
                                 persistLayout(HomeLayoutManager.addWidget(layoutState, placed))
                                 Toast.makeText(context, context.getString(R.string.widget_added), Toast.LENGTH_SHORT).show()
@@ -1065,7 +1145,7 @@ private fun KumkumLauncherApp(
                                     persistLayout(HomeLayoutManager.removeFromHome(layoutState, target.componentKey))
                                     Toast.makeText(context, context.getString(R.string.toast_removed_from_home), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    persistLayout(HomeLayoutManager.addToHome(layoutState, target.componentKey, gridPageSize))
+                                    persistLayout(HomeLayoutManager.addToHomeOnPage(layoutState, target.componentKey, currentHomePageIndex, gridPageSize))
                                     Toast.makeText(context, context.getString(R.string.toast_added_to_home), Toast.LENGTH_SHORT).show()
                                 }
                             },

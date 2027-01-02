@@ -29,17 +29,22 @@
     <string name="menu_reset_icon">Reset icon</string>
     <string name="menu_app_info">App info</string>
     <string name="menu_uninstall">Uninstall</string>
-    <string name="menu_add_to_home">Add to home</string>
+    <string name="menu_add_to_home">Add to Home Screen</string>
     <string name="menu_remove_from_home">Remove from home</string>
     <string name="toast_added_to_home">Added to home screen</string>
     <string name="toast_removed_from_home">Removed from home screen</string>
 
     <!-- Edit mode -->
+    <string name="edit_add_apps">Add Apps</string>
     <string name="edit_add_widget">Add Widget</string>
     <string name="edit_customise">Customise</string>
     <string name="edit_wallpaper">Edit Wallpaper</string>
     <string name="edit_pages">Edit Pages</string>
     <string name="edit_done">Done</string>
+    <string name="add_apps_title">Add Apps</string>
+    <string name="add_apps_search">Search apps…</string>
+    <string name="add_apps_on_home">On home</string>
+    <string name="add_apps_add">Add</string>
     <string name="cd_remove_icon">Remove %1$s from home</string>
     <string name="cd_remove_widget">Remove widget</string>
     <string name="cd_resize_widget_right">Resize widget width</string>
@@ -89,7 +94,9 @@
     <string name="widget_picker_empty">No matching widgets found</string>
     <string name="widget_picker_loading">Loading widgets…</string>
     <string name="widget_todo_small">To Do (Small)</string>
-    <string name="widget_todo_wide">To Do (Wide)</string>
+    <string name="widget_todo_wide">To Do (Medium)</string>
+    <string name="widget_todo_large">To Do (Large)</string>
+    <string name="widget_todo_xlarge">To Do (Extra Large)</string>
     <string name="widget_size_label">%1$d × %2$d</string>
     <string name="widget_bind_denied">Widget permission was not granted, so it was not added.</string>
     <string name="widget_config_cancelled">Widget setup was cancelled.</string>
@@ -107,6 +114,7 @@
     <string name="todo_remaining_count">%1$d left</string>
     <string name="cd_add_todo">Add task</string>
     <string name="cd_toggle_todo">Mark %1$s as done</string>
+    <string name="cd_reorder_todo">Drag to reorder %1$s</string>
 
     <!-- Important Days -->
     <string name="days_subtitle">Upcoming reminders appear softly at the top of home 24 hours before.</string>
@@ -185,7 +193,6 @@
     <!-- App Library -->
     <string name="app_library_search_placeholder">App Library</string>
     <string name="cd_open_category">Open %1$s</string>
-    <string name="todo_and_more">and %1$d more</string>
 
     <!-- Built-in Live Wallpapers -->
     <string name="settings_tab_wallpapers">Wallpaper</string>

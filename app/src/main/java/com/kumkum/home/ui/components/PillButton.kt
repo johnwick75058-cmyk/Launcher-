@@ -43,9 +43,9 @@ import com.kumkum.home.ui.theme.Spacing
 private val IosEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * Classic iOS 18 rounded-rectangle button:
- * flat fill, no shine, primary solid #E91E63 with white text,
- * press scale 0.96 in 90ms ease-out + critically-damped spring back, disabled at 40%.
+ * iOS 18 pill button: height 50dp, radius 25dp, flat fill, hairline border,
+ * primary solid #E91E63 with white text, press scale 0.96 in 90ms ease-out +
+ * critically-damped spring back, disabled at 40%.
  */
 @Composable
 fun KumkumPillButton(
@@ -69,7 +69,7 @@ fun KumkumPillButton(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(ConcentricMetrics.ButtonRadius)
     val bgColor = if (primary) KumkumColors.AccentHeartPink else KumkumColors.GlassSurface
 
     Row(

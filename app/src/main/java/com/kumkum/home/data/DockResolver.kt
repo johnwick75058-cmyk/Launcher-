@@ -84,6 +84,17 @@ object DockResolver {
         return null
     }
 
+    private val instagramFallbacks = listOf("com.instagram.android", "com.instagram.lite")
+    private val youTubeFallbacks = listOf("com.google.android.youtube")
+    private val spotifyFallbacks = listOf("com.spotify.music")
+    private val galleryFallbacks = listOf(
+        "com.sec.android.gallery3d",
+        "com.google.android.apps.photos",
+        "com.miui.gallery",
+        "com.oneplus.gallery",
+        "com.coloros.gallery3d"
+    )
+
     fun resolveHomeGridApps(
         allApps: List<AppEntry>,
         dockApps: List<AppEntry>
@@ -91,6 +102,39 @@ object DockResolver {
         if (dockApps.isEmpty()) return allApps
         val dockKeys = dockApps.mapTo(HashSet()) { it.componentKey }
         return allApps.filterNot { it.componentKey in dockKeys }
+    }
+
+    /**
+     * Resolves the curated first-run home page apps (excluding apps already placed in the dock):
+     * Phone, Messages, Camera, WhatsApp, Instagram, YouTube, Spotify, Gallery.
+     */
+    fun resolveFirstRunHomeGridApps(
+        allApps: List<AppEntry>,
+        dockApps: List<AppEntry>,
+        candidates: DockCandidates
+    ): List<AppEntry> {
+        if (allApps.isEmpty()) return emptyList()
+        val pickedKeys = dockApps.mapTo(LinkedHashSet()) { it.componentKey }
+        val result = ArrayList<AppEntry>(8)
+
+        fun pickFirst(preferredPackage: String?, fallbacks: List<String>) {
+            val match = findMatchingApp(allApps, preferredPackage, fallbacks, pickedKeys)
+            if (match != null) {
+                pickedKeys.add(match.componentKey)
+                result.add(match)
+            }
+        }
+
+        pickFirst(candidates.phonePackage, phoneFallbacks)
+        pickFirst(candidates.messagesPackage, messagesFallbacks)
+        pickFirst(candidates.cameraPackage, cameraFallbacks)
+        pickFirst(null, candidates.whatsAppPackages)
+        pickFirst(null, instagramFallbacks)
+        pickFirst(null, youTubeFallbacks)
+        pickFirst(null, spotifyFallbacks)
+        pickFirst(null, galleryFallbacks)
+
+        return result
     }
 
     fun filterApps(apps: List<AppEntry>, query: String): List<AppEntry> {

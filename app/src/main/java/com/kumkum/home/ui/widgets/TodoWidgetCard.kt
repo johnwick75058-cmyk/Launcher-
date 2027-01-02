@@ -9,11 +9,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -44,8 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -66,51 +71,72 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.kumkum.home.R
 import com.kumkum.home.data.TodoLogic
 import com.kumkum.home.model.TodoItem
 import com.kumkum.home.ui.components.GlassContainer
+import com.kumkum.home.ui.components.KumkumPillButton
 import com.kumkum.home.ui.components.PlusVectorIcon
 import com.kumkum.home.ui.components.TrashVectorIcon
 import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Built-in pink glass To Do widget in Small (2x2) and Wide (4x2) sizes.
- * Features liquid heart fill from the bottom, single soft bounce, soft strikethrough,
- * fade to 50% for done tasks sorted to the bottom, and swipe-to-delete.
+ * Built-in pink iOS 18 To Do widget supporting Small (2x2), Medium (4x2), Large (4x4),
+ * and Extra Large (4x5). Vertically scrollable INSIDE the widget with a soft bottom-edge
+ * fade (no "see more" cut-off), liquid heart tick + single soft bounce, animated
+ * strikethrough, done fade to 50% sorted to bottom, swipe-to-delete, and drag reorder.
+ * Large sizes (4x4 / 4x5) display today's date and remaining count.
  */
 @Composable
 fun TodoWidgetCard(
     tasks: List<TodoItem>,
     isWide: Boolean,
+    isLarge: Boolean = false,
     onToggleTask: (String) -> Unit,
     onDeleteTask: (String) -> Unit,
+    onReorderTask: (draggedId: String, targetId: String) -> Unit = { _, _ -> },
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
     interactive: Boolean = true
 ) {
+    val density = LocalDensity.current
     val remaining = remember(tasks) { TodoLogic.remainingCount(tasks) }
+    val listState = rememberLazyListState()
+    val dateLabel = remember(isLarge) {
+        if (isLarge) {
+            SimpleDateFormat("EEEE, d MMM", Locale("en", "IN")).format(Date())
+        } else {
+            ""
+        }
+    }
+
+    var draggedTaskId by remember { mutableStateOf<String?>(null) }
+    var dragAccumY by remember { mutableFloatStateOf(0f) }
+    val rowStepPx = with(density) { (if (isWide) 46.dp else 40.dp).toPx() }
 
     GlassContainer(
         cornerRadius = ConcentricMetrics.WidgetOuterRadius,
-        borderWidth = ConcentricMetrics.WidgetBorderWidth,
-        blurRadius = 22.dp,
-        topTint = Color(0x66FFEAF3),
-        bottomTint = Color(0x40F8BDD4),
-        fallbackTopTint = Color(0x78FFEFF6),
-        fallbackBottomTint = Color(0x52F6BDD4),
-        borderTopColor = Color(0xB8FFFFFF),
-        borderBottomColor = Color(0x48FFDCEB),
-        modifier = modifier.fillMaxWidth()
+        borderWidth = 0.75.dp,
+        topTint = KumkumColors.GlassSurface,
+        bottomTint = KumkumColors.GlassSurface,
+        borderTopColor = KumkumColors.GlassBorder,
+        borderBottomColor = KumkumColors.GlassBorder,
+        elevation = 2.dp,
+        modifier = modifier.fillMaxSize()
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(ConcentricMetrics.TodoPadding)
         ) {
             Row(
@@ -124,36 +150,52 @@ fun TodoWidgetCard(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.todo_title),
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = if (isWide) 16.sp else 14.sp,
-                        color = KumkumColors.SoftWhite
-                    )
-                )
-                if (isWide && remaining > 0) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.22f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(R.string.todo_remaining_count, remaining),
+                            text = stringResource(R.string.todo_title),
                             style = TextStyle(
                                 fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.sp,
-                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = if (isLarge) 18.sp else if (isWide) 16.sp else 14.sp,
                                 color = KumkumColors.SoftWhite
+                            )
+                        )
+                        if ((isWide || isLarge) && remaining > 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.22f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.todo_remaining_count, remaining),
+                                    style = TextStyle(
+                                        fontFamily = FontFamily.SansSerif,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        fontFeatureSettings = "tnum",
+                                        color = KumkumColors.SoftWhite
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    if (isLarge && dateLabel.isNotEmpty()) {
+                        Text(
+                            text = dateLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(
+                                fontFamily = FontFamily.SansSerif,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.sp,
+                                color = KumkumColors.SoftWhite.copy(alpha = 0.78f)
                             )
                         )
                     }
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 val addCd = stringResource(R.string.cd_add_todo)
                 Box(
                     modifier = Modifier
@@ -168,7 +210,7 @@ fun TodoWidgetCard(
                             .size(30.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.22f))
-                            .border(1.dp, KumkumColors.GlassBorder, CircleShape),
+                            .border(0.75.dp, KumkumColors.GlassBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         PlusVectorIcon(KumkumColors.SoftWhite, Modifier.size(14.dp))
@@ -177,49 +219,89 @@ fun TodoWidgetCard(
             }
 
             if (tasks.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.todo_empty),
-                    textAlign = TextAlign.Start,
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = KumkumColors.SoftWhite.copy(alpha = 0.85f)
-                    ),
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 2.dp)
-                )
-            } else {
-                val visibleTasks = remember(tasks) { tasks.take(3) }
-                val extraCount = (tasks.size - visibleTasks.size).coerceAtLeast(0)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    visibleTasks.forEach { task ->
-                        androidx.compose.runtime.key(task.id) {
-                            TodoTaskRow(
-                                task = task,
-                                compact = !isWide,
-                                interactive = interactive,
-                                onToggle = { onToggleTask(task.id) },
-                                onDelete = { onDeleteTask(task.id) }
-                            )
+                    Text(
+                        text = stringResource(R.string.todo_empty),
+                        textAlign = TextAlign.Start,
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = KumkumColors.SoftWhite.copy(alpha = 0.85f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                val showBottomFade = listState.canScrollForward
+                val fadeHeightPx = with(density) { 28.dp.toPx() }
+                val activeTasks = remember(tasks) { tasks.filter { !it.isDone } }
+
+                LazyColumn(
+                    state = listState,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            if (showBottomFade) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Black, Color.Transparent),
+                                        startY = (size.height - fadeHeightPx).coerceAtLeast(0f),
+                                        endY = size.height
+                                    ),
+                                    blendMode = BlendMode.DstIn
+                                )
+                            }
                         }
-                    }
-                    if (extraCount > 0) {
-                        Text(
-                            text = stringResource(R.string.todo_and_more, extraCount),
-                            style = TextStyle(
-                                fontFamily = FontFamily.SansSerif,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = KumkumColors.SoftWhite.copy(alpha = 0.78f)
-                            ),
-                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                ) {
+                    itemsIndexed(items = tasks, key = { _, item -> item.id }) { _, task ->
+                        val isDragged = draggedTaskId == task.id
+                        TodoTaskRow(
+                            task = task,
+                            compact = !isWide && !isLarge,
+                            interactive = interactive,
+                            showDragHandle = interactive && !task.isDone && activeTasks.size > 1,
+                            isDragging = isDragged,
+                            dragOffsetY = if (isDragged) dragAccumY else 0f,
+                            onToggle = { onToggleTask(task.id) },
+                            onDelete = { onDeleteTask(task.id) },
+                            onDragStart = {
+                                draggedTaskId = task.id
+                                dragAccumY = 0f
+                            },
+                            onDragDeltaY = { deltaY ->
+                                if (draggedTaskId == task.id) {
+                                    dragAccumY += deltaY
+                                    val steps = (dragAccumY / rowStepPx).toInt()
+                                    if (steps != 0) {
+                                        val curIdx = activeTasks.indexOfFirst { it.id == task.id }
+                                        if (curIdx >= 0) {
+                                            val targetIdx = (curIdx + steps).coerceIn(0, activeTasks.lastIndex)
+                                            if (targetIdx != curIdx) {
+                                                onReorderTask(task.id, activeTasks[targetIdx].id)
+                                                dragAccumY -= (targetIdx - curIdx) * rowStepPx
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onDragEnd = {
+                                draggedTaskId = null
+                                dragAccumY = 0f
+                            },
+                            modifier = Modifier
+                                .animateItem()
+                                .zIndex(if (isDragged) 2f else 0f)
                         )
                     }
                 }
@@ -230,7 +312,7 @@ fun TodoWidgetCard(
 
 /**
  * Reusable interactive To Do task row with liquid heart checkbox, single soft bounce,
- * soft animated strikethrough, 50% done fade, and swipe-to-delete.
+ * soft animated strikethrough, 50% done fade, swipe-to-delete, and vertical drag reorder grip.
  */
 @Composable
 fun TodoTaskRow(
@@ -239,7 +321,13 @@ fun TodoTaskRow(
     interactive: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showDragHandle: Boolean = false,
+    isDragging: Boolean = false,
+    dragOffsetY: Float = 0f,
+    onDragStart: () -> Unit = {},
+    onDragDeltaY: (Float) -> Unit = {},
+    onDragEnd: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -265,7 +353,7 @@ fun TodoTaskRow(
             fillAnim.animateTo(1f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
             // Single soft celebratory bounce
             bounceScale.animateTo(1.24f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
-            bounceScale.animateTo(1f, spring(dampingRatio = 0.48f, stiffness = 460f))
+            bounceScale.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 460f))
         } else {
             fillAnim.animateTo(0f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
             bounceScale.snapTo(1f)
@@ -275,10 +363,15 @@ fun TodoTaskRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .offset { IntOffset(0, dragOffsetY.roundToInt()) }
+            .graphicsLayer {
+                scaleX = if (isDragging) 1.03f else 1f
+                scaleY = if (isDragging) 1.03f else 1f
+            }
             .clip(rowShape)
     ) {
         // Subtle rose reveal background while swiping to delete
-        if (kotlin.math.abs(dragOffsetX) > 4f) {
+        if (abs(dragOffsetX) > 4f) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -296,7 +389,15 @@ fun TodoTaskRow(
                 .fillMaxWidth()
                 .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
                 .clip(rowShape)
-                .background(Color.White.copy(alpha = if (task.isDone) 0.08f else 0.17f))
+                .background(
+                    Color.White.copy(
+                        alpha = when {
+                            isDragging -> 0.28f
+                            task.isDone -> 0.08f
+                            else -> 0.17f
+                        }
+                    )
+                )
                 .border(
                     width = 0.75.dp,
                     color = Color.White.copy(alpha = if (task.isDone) 0.14f else 0.28f),
@@ -308,7 +409,7 @@ fun TodoTaskRow(
                             .pointerInput(task.id) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
-                                        if (kotlin.math.abs(dragOffsetX) >= dismissThresholdPx) {
+                                        if (abs(dragOffsetX) >= dismissThresholdPx) {
                                             onDelete()
                                         } else {
                                             scope.launch { dragOffsetX = 0f }
@@ -330,7 +431,12 @@ fun TodoTaskRow(
                         Modifier
                     }
                 )
-                .padding(horizontal = if (compact) 8.dp else 11.dp, vertical = if (compact) 7.dp else 9.dp)
+                .padding(
+                    start = if (compact) 8.dp else 11.dp,
+                    end = if (showDragHandle) 4.dp else if (compact) 8.dp else 11.dp,
+                    top = if (compact) 7.dp else 9.dp,
+                    bottom = if (compact) 7.dp else 9.dp
+                )
                 .semantics { contentDescription = toggleCd },
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -377,6 +483,50 @@ fun TodoTaskRow(
                         }
                     }
             )
+
+            if (showDragHandle) {
+                val dragCd = stringResource(R.string.cd_reorder_todo, task.text)
+                Box(
+                    modifier = Modifier
+                        .size(width = 28.dp, height = 28.dp)
+                        .semantics { contentDescription = dragCd }
+                        .pointerInput(task.id) {
+                            detectDragGestures(
+                                onDragStart = { onDragStart() },
+                                onDragEnd = { onDragEnd() },
+                                onDragCancel = { onDragEnd() },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    onDragDeltaY(dragAmount.y)
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    DragGripIcon(
+                        color = Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DragGripIcon(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val r = 1.3.dp.toPx()
+        val x1 = size.width * 0.34f
+        val x2 = size.width * 0.66f
+        val ys = listOf(0.24f, 0.50f, 0.76f)
+        for (yf in ys) {
+            val y = size.height * yf
+            drawCircle(color = color, radius = r, center = Offset(x1, y))
+            drawCircle(color = color, radius = r, center = Offset(x2, y))
         }
     }
 }
@@ -442,7 +592,7 @@ fun HeartGlyph(
 }
 
 /**
- * Simple concentric pink glass modal editor for adding a To Do task from the widget or Settings.
+ * Simple concentric iOS 18 modal editor for adding a To Do task from the widget or Settings.
  */
 @Composable
 fun AddTodoDialogOverlay(
@@ -466,11 +616,11 @@ fun AddTodoDialogOverlay(
         GlassContainer(
             cornerRadius = ConcentricMetrics.SheetOuterRadius,
             borderWidth = ConcentricMetrics.SheetBorderWidth,
-            blurRadius = 24.dp,
-            topTint = Color(0xCC6B2344),
-            bottomTint = Color(0xD945132B),
-            fallbackTopTint = Color(0xDE63203F),
-            fallbackBottomTint = Color(0xE6401228),
+            topTint = KumkumColors.DrawerGlassTop,
+            bottomTint = KumkumColors.DrawerGlassBottom,
+            borderTopColor = KumkumColors.DrawerBorderTop,
+            borderBottomColor = KumkumColors.DrawerBorderBottom,
+            elevation = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(
@@ -501,7 +651,7 @@ fun AddTodoDialogOverlay(
                         .height(48.dp)
                         .clip(fieldShape)
                         .background(Color.White.copy(alpha = 0.16f))
-                        .border(1.dp, Color.White.copy(alpha = 0.34f), fieldShape)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.34f), fieldShape)
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -539,13 +689,13 @@ fun AddTodoDialogOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    com.kumkum.home.ui.components.KumkumPillButton(
+                    KumkumPillButton(
                         text = stringResource(R.string.todo_cancel_button),
                         onClick = onDismiss,
                         primary = false,
                         modifier = Modifier.weight(1f)
                     )
-                    com.kumkum.home.ui.components.KumkumPillButton(
+                    KumkumPillButton(
                         text = stringResource(R.string.todo_add_button),
                         onClick = { onAdd(text.trim()) },
                         primary = true,

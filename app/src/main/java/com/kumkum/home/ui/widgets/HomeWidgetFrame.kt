@@ -71,6 +71,7 @@ fun HomeWidgetFrame(
     todos: List<TodoItem>,
     onToggleTodo: (String) -> Unit,
     onDeleteTodo: (String) -> Unit,
+    onReorderTodo: (draggedId: String, targetId: String) -> Unit = { _, _ -> },
     onOpenAddTodo: () -> Unit,
     onRemoveWidget: () -> Unit,
     onResizeWidget: (newColSpan: Int, newRowSpan: Int) -> Unit,
@@ -87,31 +88,39 @@ fun HomeWidgetFrame(
         label = "widgetStudyAlpha"
     )
 
-    val isTodo = widget.kind == WidgetKind.TODO_SMALL || widget.kind == WidgetKind.TODO_WIDE
     Box(
         modifier = modifier
             .width(widthDp)
-            .then(if (isTodo) Modifier else Modifier.height(heightDp))
+            .height(heightDp)
             .graphicsLayer { alpha = studyAlpha }
     ) {
         when (widget.kind) {
-            WidgetKind.TODO_SMALL, WidgetKind.TODO_WIDE -> {
+            WidgetKind.TODO_SMALL,
+            WidgetKind.TODO_WIDE,
+            WidgetKind.TODO_LARGE,
+            WidgetKind.TODO_XLARGE -> {
                 TodoWidgetCard(
                     tasks = todos,
-                    isWide = widget.colSpan >= 3 || widget.kind == WidgetKind.TODO_WIDE,
+                    isWide = widget.colSpan >= 3 ||
+                        widget.kind == WidgetKind.TODO_WIDE ||
+                        widget.kind == WidgetKind.TODO_LARGE ||
+                        widget.kind == WidgetKind.TODO_XLARGE,
+                    isLarge = widget.rowSpan >= 4 ||
+                        widget.kind == WidgetKind.TODO_LARGE ||
+                        widget.kind == WidgetKind.TODO_XLARGE,
                     onToggleTask = onToggleTodo,
                     onDeleteTask = onDeleteTodo,
+                    onReorderTask = onReorderTodo,
                     onAddClick = onOpenAddTodo,
                     interactive = !isEditing && !dimForStudy,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
             WidgetKind.APP_WIDGET -> {
                 GlassContainer(
                     cornerRadius = ConcentricMetrics.WidgetOuterRadius,
-                    borderWidth = ConcentricMetrics.WidgetBorderWidth,
-                    blurRadius = 20.dp,
+                    borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     val info = remember(widget.appWidgetId, widget.providerComponent) {

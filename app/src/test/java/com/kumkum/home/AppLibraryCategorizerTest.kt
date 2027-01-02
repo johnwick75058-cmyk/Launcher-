@@ -54,9 +54,21 @@ class AppLibraryCategorizerTest {
     }
 
     @Test
-    fun hidesSuggestionsWhenNoLaunchesRecorded() {
-        val app = AppEntry("Calculator", "com.google.android.calculator", "a", firstInstallTime = 200L)
-        val sections = AppLibraryCategorizer.buildSections(listOf(app), emptyMap())
-        assertEquals(listOf(AppCategory.RECENTLY_ADDED, AppCategory.UTILITIES), sections.map { it.category })
+    fun alwaysFillsSuggestionsUpToSevenEvenWithoutLaunches() {
+        val apps = listOf(
+            AppEntry("App 1", "com.example.one", "a", firstInstallTime = 100L),
+            AppEntry("App 2", "com.example.two", "a", firstInstallTime = 200L),
+            AppEntry("Spotify", "com.spotify.music", "a", firstInstallTime = 300L),
+            AppEntry("WhatsApp", "com.whatsapp", "a", firstInstallTime = 400L),
+            AppEntry("Instagram", "com.instagram.android", "a", firstInstallTime = 500L),
+            AppEntry("YouTube", "com.google.android.youtube", "a", firstInstallTime = 600L),
+            AppEntry("Camera", "com.sec.android.app.camera", "a", firstInstallTime = 700L),
+            AppEntry("Phone", "com.samsung.android.dialer", "a", firstInstallTime = 800L),
+            AppEntry("Calculator", "com.google.android.calculator", "a", firstInstallTime = 900L)
+        )
+        val sections = AppLibraryCategorizer.buildSections(apps, emptyMap())
+        assertEquals(AppCategory.SUGGESTIONS, sections.first().category)
+        assertTrue(sections.first().apps.size >= 7)
+        assertEquals("com.samsung.android.dialer", sections.first().apps.first().packageName)
     }
 }

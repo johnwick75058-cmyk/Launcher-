@@ -38,7 +38,15 @@ class WidgetGridMathTest {
         assertEquals(WidgetKind.TODO_WIDE, widened.widgets.first().kind)
         assertEquals(4, widened.widgets.first().colSpan)
 
-        val narrowed = HomeLayoutManager.resizeWidget(widened, "w1", colSpan = 2, rowSpan = 3)
+        val large = HomeLayoutManager.resizeWidget(widened, "w1", colSpan = 4, rowSpan = 4)
+        assertEquals(WidgetKind.TODO_LARGE, large.widgets.first().kind)
+        assertEquals(4, large.widgets.first().rowSpan)
+
+        val xlarge = HomeLayoutManager.resizeWidget(large, "w1", colSpan = 4, rowSpan = 5)
+        assertEquals(WidgetKind.TODO_XLARGE, xlarge.widgets.first().kind)
+        assertEquals(5, xlarge.widgets.first().rowSpan)
+
+        val narrowed = HomeLayoutManager.resizeWidget(xlarge, "w1", colSpan = 2, rowSpan = 3)
         assertEquals(WidgetKind.TODO_SMALL, narrowed.widgets.first().kind)
         assertEquals(2, narrowed.widgets.first().colSpan)
         assertEquals(3, narrowed.widgets.first().rowSpan)

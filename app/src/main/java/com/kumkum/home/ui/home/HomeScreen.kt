@@ -2,6 +2,7 @@ package com.kumkum.home.ui.home
 
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -18,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +30,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -46,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -106,6 +110,7 @@ import com.kumkum.home.ui.theme.Spacing
 import com.kumkum.home.ui.theme.iconCornerRadius
 import com.kumkum.home.ui.widgets.HomeWidgetFrame
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private const val GRID_COLUMNS = 4
@@ -171,6 +176,7 @@ fun HomeScreen(
     hideDockForOverlay: Boolean = false,
     onEnterEditMode: () -> Unit,
     onExitEditMode: () -> Unit,
+    onOpenAddApps: () -> Unit,
     onOpenAddWidget: () -> Unit,
     onOpenCustomise: () -> Unit,
     onOpenImportantDays: () -> Unit,
@@ -190,6 +196,7 @@ fun HomeScreen(
     onDropIconOntoDockSlot: (draggedKey: String, targetDockSlot: Int) -> Unit,
     onToggleTodo: (String) -> Unit,
     onDeleteTodo: (String) -> Unit,
+    onReorderTodo: (draggedId: String, targetId: String) -> Unit,
     onOpenAddTodo: () -> Unit,
     onRemoveWidget: (PlacedWidget) -> Unit,
     onResizeWidget: (widgetId: String, newColSpan: Int, newRowSpan: Int) -> Unit,
@@ -253,6 +260,21 @@ fun HomeScreen(
     }
 
     val isOnLibraryPage = pagerState.currentPage == libraryPageIdx
+    val scope = rememberCoroutineScope()
+    val swipeUpBounceY = remember { Animatable(0f) }
+    val maxBouncePx = with(density) { 28.dp.toPx() }
+
+    // Back exits App Library smoothly to the last home page (reverse paging animation)
+    BackHandler(enabled = isOnLibraryPage && !hideDockForOverlay && !isEditing) {
+        scope.launch {
+            if (librarySearchQuery.isNotEmpty()) {
+                onLibrarySearchQueryChange("")
+            } else {
+                val target = (libraryPageIdx - 1).coerceAtLeast(0)
+                pagerState.animateScrollToPage(target, animationSpec = PageSettleSpring)
+            }
+        }
+    }
 
     LaunchedEffect(pagerState.currentPage, visiblePageIndices) {
         if (pagerState.currentPage < visiblePageIndices.size) {
@@ -315,6 +337,34 @@ fun HomeScreen(
                     }
                 )
             }
+            .pointerInput(isEditing, isOnLibraryPage, activeDrag != null) {
+                if (!isOnLibraryPage && !isEditing && activeDrag == null) {
+                    var totalPull = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { totalPull = 0f },
+                        onDragEnd = {
+                            totalPull = 0f
+                            scope.launch {
+                                swipeUpBounceY.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f))
+                            }
+                        },
+                        onDragCancel = {
+                            totalPull = 0f
+                            scope.launch {
+                                swipeUpBounceY.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f))
+                            }
+                        },
+                        onVerticalDrag = { _, dragAmount ->
+                            // Soft rubber-band bounce on upward drag only (no swipe-up search)
+                            if (dragAmount < 0f || totalPull < 0f) {
+                                totalPull = (totalPull + dragAmount).coerceIn(-maxBouncePx * 4f, 0f)
+                                val damped = (totalPull * 0.25f).coerceIn(-maxBouncePx, 0f)
+                                scope.launch { swipeUpBounceY.snapTo(damped) }
+                            }
+                        }
+                    )
+                }
+            }
     ) {
         val availableWidth = (maxWidth - Spacing.ScreenMargin * 2).coerceAtLeast(240.dp)
         // Single uniform tile size shared across home grid, dock, and App Library
@@ -337,13 +387,10 @@ fun HomeScreen(
             snapAnimationSpec = PageSettleSpring
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Paged area strictly bounded ABOVE page dots and reserved floating glass dock
+        val dockReservedBottom = uniformIconSize + ConcentricMetrics.DockPadding * 2 + 40.dp
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Full-screen pager so App Library scrolls right to the bottom edge with dock completely hidden
             HorizontalPager(
                 state = pagerState,
                 flingBehavior = flingBehavior,
@@ -352,9 +399,7 @@ fun HomeScreen(
                 key = { idx ->
                     if (idx < visiblePageIndices.size) "home_${visiblePageIndices[idx]}" else "app_library"
                 },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxSize()
             ) { visibleIdx ->
                 if (visibleIdx == libraryPageIdx) {
                     AppLibraryPage(
@@ -385,7 +430,11 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = Spacing.ScreenMargin),
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = Spacing.ScreenMargin)
+                            .padding(bottom = dockReservedBottom)
+                            .graphicsLayer { translationY = swipeUpBounceY.value },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // Top header rides cleanly with home pages (never steals space from App Library)
@@ -401,6 +450,7 @@ fun HomeScreen(
                             showStudyCelebration = showStudyCelebration,
                             todayStudyMinutes = todayStudyMinutes,
                             isEditing = isEditing,
+                            onOpenAddApps = onOpenAddApps,
                             onOpenAddWidget = onOpenAddWidget,
                             onOpenCustomise = onOpenCustomise,
                             onOpenImportantDays = onOpenImportantDays,
@@ -559,6 +609,7 @@ fun HomeScreen(
                                                             todos = todos,
                                                             onToggleTodo = onToggleTodo,
                                                             onDeleteTodo = onDeleteTodo,
+                                                            onReorderTodo = onReorderTodo,
                                                             onOpenAddTodo = onOpenAddTodo,
                                                             onRemoveWidget = { onRemoveWidget(widget) },
                                                             onResizeWidget = { newCol, newRow ->
@@ -682,15 +733,7 @@ fun HomeScreen(
                 }
             }
 
-            // Reserved crossfading page indicator dots (App Library is the final dot)
-            SlidingPageIndicator(
-                pageCount = totalPagerPages,
-                currentPage = pagerState.currentPage,
-                currentPageOffsetFraction = pagerState.currentPageOffsetFraction,
-                modifier = Modifier.padding(top = Spacing.Sm, bottom = Spacing.Sm)
-            )
-
-            // Dock hides with slide down + fade out (250ms ease-out) in App Library or any menu/sheet
+            // Floating page dots + dock overlaid at bottom (slide down + fade 250ms in App Library or any menu/sheet)
             val shouldHideDock = isOnLibraryPage || hideDockForOverlay
             val dockHideProgress by animateFloatAsState(
                 targetValue = if (shouldHideDock) 1f else 0f,
@@ -702,25 +745,39 @@ fun HomeScreen(
                 animationSpec = tween(durationMillis = 400, easing = IosEaseOut),
                 label = "dockStudyAlpha"
             )
-            val dockSlidePx = with(density) { 112.dp.toPx() }
+            val dockSlidePx = with(density) { 140.dp.toPx() }
 
-            Box(
+            Column(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = Spacing.ScreenMargin)
-                    .padding(bottom = Spacing.Md)
+                    .navigationBarsPadding()
                     .graphicsLayer {
                         translationY = dockHideProgress * dockSlidePx
                         alpha = (1f - dockHideProgress) * dockStudyAlpha
-                    }
-                    .onGloballyPositioned { coords ->
-                        val pos = coords.positionInRoot()
-                        dockBoundsInRoot = Rect(
-                            offset = pos,
-                            size = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
-                        )
-                    }
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                SlidingPageIndicator(
+                    pageCount = totalPagerPages,
+                    currentPage = pagerState.currentPage,
+                    currentPageOffsetFraction = pagerState.currentPageOffsetFraction,
+                    modifier = Modifier.padding(top = Spacing.Xs, bottom = Spacing.Sm)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.ScreenMargin)
+                        .padding(bottom = Spacing.Md)
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            dockBoundsInRoot = Rect(
+                                offset = pos,
+                                size = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
+                            )
+                        }
+                ) {
                 val dockPadding = ConcentricMetrics.DockPadding
                 val dockBorder = 0.75.dp
                 val highlightDock = hoveredDockSlot != null && activeDrag != null
@@ -868,6 +925,7 @@ fun HomeScreen(
                     }
                 }
             }
+            }
         }
 
         // Dragged icon ghost following the finger across pages and dock
@@ -918,6 +976,7 @@ private fun HomeHeaderSlot(
     showStudyCelebration: Boolean,
     todayStudyMinutes: Int,
     isEditing: Boolean,
+    onOpenAddApps: () -> Unit,
     onOpenAddWidget: () -> Unit,
     onOpenCustomise: () -> Unit,
     onOpenImportantDays: () -> Unit,
@@ -952,6 +1011,7 @@ private fun HomeHeaderSlot(
         ) { mode ->
             when (mode) {
                 5 -> EditModeGlassMenu(
+                    onAddApps = onOpenAddApps,
                     onAddWidget = onOpenAddWidget,
                     onCustomise = onOpenCustomise,
                     onEditWallpaper = onOpenWallpaperPicker,
@@ -1091,6 +1151,7 @@ private fun packWidgetsIntoRows(widgets: List<PlacedWidget>): List<List<PlacedWi
 
 @Composable
 private fun EditModeGlassMenu(
+    onAddApps: () -> Unit,
     onAddWidget: () -> Unit,
     onCustomise: () -> Unit,
     onEditWallpaper: () -> Unit,
@@ -1117,15 +1178,15 @@ private fun EditModeGlassMenu(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
             ) {
                 EditMenuTile(
-                    title = stringResource(R.string.edit_add_widget),
+                    title = stringResource(R.string.edit_add_apps),
                     icon = { PlusVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
-                    onClick = onAddWidget,
+                    onClick = onAddApps,
                     modifier = Modifier.weight(1f)
                 )
                 EditMenuTile(
-                    title = stringResource(R.string.edit_customise),
-                    icon = { PaletteVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
-                    onClick = onCustomise,
+                    title = stringResource(R.string.edit_add_widget),
+                    icon = { PlusVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
+                    onClick = onAddWidget,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1134,18 +1195,24 @@ private fun EditModeGlassMenu(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.Sm)
             ) {
                 EditMenuTile(
+                    title = stringResource(R.string.edit_customise),
+                    icon = { PaletteVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
+                    onClick = onCustomise,
+                    modifier = Modifier.weight(1f)
+                )
+                EditMenuTile(
                     title = stringResource(R.string.edit_wallpaper),
                     icon = { GalleryVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
                     onClick = onEditWallpaper,
                     modifier = Modifier.weight(1f)
                 )
-                EditMenuTile(
-                    title = stringResource(R.string.edit_pages),
-                    icon = { PagesVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
-                    onClick = onEditPages,
-                    modifier = Modifier.weight(1f)
-                )
             }
+            EditMenuTile(
+                title = stringResource(R.string.edit_pages),
+                icon = { PagesVectorIcon(KumkumColors.SoftWhite, Modifier.size(20.dp)) },
+                onClick = onEditPages,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             com.kumkum.home.ui.components.KumkumPillButton(
                 text = stringResource(R.string.edit_done),

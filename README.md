@@ -1,16 +1,16 @@
-# Kumkum Home — Version 7
+# Kumkum Home — Version 8
 
-A light, fast, private, and safe personal Android home-screen launcher built with Kotlin and Jetpack Compose.
+A light, fast, private, and safe personal Android home-screen launcher built with Kotlin and Jetpack Compose for **Samsung Galaxy A33** (6.4 inch, `1080×2400`, `90Hz`).
 
 - **No ads, no tracking, no background polling, no wake locks, no constant background services.**
-- **Calm, classic iOS 18 style**: built strictly around [DESIGN.md](DESIGN.md) (`#7A1E42` deep rose → `#F9D3E0` blush gradient sky, flat translucent white-pink surfaces ~25% white with thin hairline borders and soft shadows, `#E91E63` heart-pink accent on small actions only, no heavy blur, no rim lights, no refraction).
+- **Classic iOS 18 style (NOT Liquid Glass)**: built strictly around [DESIGN.md](DESIGN.md) (`#7A1E42` deep rose → `#F9D3E0` blush gradient sky, flat translucent white-pink surfaces ~25% white with thin hairline borders and soft shadows, `#E91E63` heart-pink accent ~10% max, `50dp`/`25dp` iOS pill buttons, no heavy blur, no rim lights, no refraction).
 - **Privacy first**: Music Minutes, Study Timer, custom wallpapers, and App Library launch suggestions stay entirely on the phone. Big Message lock-screen notifications show only `"A message from Vansh"` — never message text.
 - **Safe to remove**: Uninstalling returns your phone immediately to its previous launcher.
 - **English (India)** UI, **portrait only**, **Android 8.0 (API 26)+**.
 
 ---
 
-## Features (Versions 1–7)
+## Features (Versions 1–8)
 
 ### Version 1 — Launcher Core & Pink Shooting-Stars Sky
 - Real Android launcher (`MAIN + HOME + DEFAULT`, `singleTask`, `excludeFromRecents`).
@@ -22,13 +22,13 @@ A light, fast, private, and safe personal Android home-screen launcher built wit
 
 ### Version 2 — Icon Packs, Custom Icons & Edit Mode
 - Standard ADW/Nova icon packs (`appfilter.xml` / `drawable.xml`) with `200ms` crossfade, DataStore persistence, original-icon fallback, and quiet fallback if a pack is uninstalled.
-- Long-press menu on any icon (**Change icon**, **Reset icon**, **Add / Remove from home**, **App info**, **Uninstall**).
+- Long-press menu on any icon (**Change icon**, **Reset icon**, **Add to Home Screen / Remove from home**, **App info**, **Uninstall**).
 - Searchable icon-pack picker plus **Choose from gallery** (zero-permission Android Photo Picker cropped locally to a rounded square).
-- iPhone-style Edit Mode (long-press empty home area): gentle alternating jiggle, minus badges, drag-and-drop rearranging across pages (`250ms` spring), dock slot swapping, **Edit Wallpaper**, and **Edit Pages**.
+- iPhone-style Edit Mode (long-press empty home area): gentle alternating jiggle, minus badges, drag-and-drop rearranging across pages, dock slot swapping, **Edit Wallpaper**, and **Edit Pages**.
 
 ### Version 3 — Widgets, Built-in To Do & Important Days
 - Real Android widget hosting (`AppWidgetHost`) with searchable grouped **Widget Picker**, safe bind/configure flow, minus badge removal, and grid-snapped right/bottom resize handles.
-- Built-in translucent **To Do** widget (Small `2 × 2` & Wide `4 × 2`) with quick-add dialog, liquid rising heart fill, single soft bounce, animated strikethrough, done items faded to `50%` and sorted to the bottom, swipe-to-delete, and **Settings → To Do**.
+- Built-in translucent **To Do** widget with quick-add dialog, liquid rising heart fill, single soft bounce, animated strikethrough, done items faded to `50%` and sorted to the bottom, swipe-to-delete, and **Settings → To Do**.
 - **Important Days** in **Settings → Important Days**: upcoming reminders appear at the top of home `24 hours` before (`"Tomorrow: <title>"`), switch to `"Today: <title>"` on the day, disappear at end of day, with optional one-shot `AlarmManager` alerts.
 
 ### Version 4 — Music Minutes & Big Message from Vansh
@@ -45,27 +45,21 @@ A light, fast, private, and safe personal Android home-screen launcher built wit
 - Active sessions survive screen off and phone restart via one-shot `AlarmManager.setAndAllowWhileIdle` and `RECEIVE_BOOT_COMPLETED` rescheduling (zero polling or wake locks).
 
 ### Version 6 — iPhone Paging, App Library & 60fps Polish
-- **Horizontal paging only** (vertical app drawer scroll removed) with exact screen-fit 4-column grid calculated above the reserved dock.
-- **App Library (final page)**: swipe left past the last home page (soft bounce past the end). Full-width `"App Library"` search pill + 2-column `32dp` category cards (3 large icons + `2×2` mini cluster opening a category sheet). Auto-categorises into `Suggestions`, `Recently Added`, `Social`, `Utilities`, `Productivity & Finance`, `Photo & Video`, `Music`, `Study`, `Shopping`, `Games`, and `Other`, hiding empty sections.
-- **60fps performance pass**: pre-warmed `36 MB` icon cache (zero decode during paging), cached category computation, wrap-content To Do card (max 3 tasks + `"and X more"`), uniform squircle tiles everywhere including dock, and `52dp` context menu rows.
+- Horizontal paging only with exact screen-fit 4-column grid calculated above the reserved dock.
+- App Library auto-categorises apps into `Suggestions`, `Recently Added`, `Social`, `Utilities`, `Productivity & Finance`, `Photo & Video`, `Music`, `Study`, `Shopping`, `Games`, and `Other`, hiding empty sections.
+- Pre-warmed `36 MB` icon cache (zero decode during paging), cached category computation, uniform squircle tiles everywhere including dock, and `52dp` context menu rows.
 
 ### Version 7 — Classic iOS 18 Style, 6 Built-in Live Wallpapers & Motion Polish
-- **Classic iOS 18 look (no blur, no rim light, no refraction)**: flat translucent white-pink dock and folders (~25% white over wallpaper), thin hairline borders, soft shadows. Icons sit flat with classic iOS squircle corners and no tile box behind them. Buttons are flat rounded rectangles (`14dp` radius, `50dp` height) with solid `#E91E63` primary fills.
-- **Smart dock visibility**: slides down and fades out (`250ms` ease-out) whenever entering App Library or opening any menu, category sheet, or settings overlay; returns smoothly (`250ms` ease-out) on home pages.
-- **Swipe-up search removed**: search lives solely inside the top pill of the **App Library** page.
-- **Refined iOS 18 animations (zero `LinearEasing`, interruptible)**:
-  - Page swipe: 1:1 finger tracking with subtle wallpaper parallax, critically-damped spring settle (`~350ms`, no overshoot), and crossfading page dots (`220ms`).
-  - App open / close: icon scales up and fades into the app launch (`300ms` ease-out) and zooms back on resume (`280ms` ease-out).
-  - Anchored long-press menu: scales `0.9 → 1.0` with fade (`220ms` ease-out) anchored near the lifted icon (`1.08×` with soft shadow).
-  - Subtle Edit Mode jiggle: calm `1.2°` slow rotation (`380ms` half-cycle).
-  - Category folder open: scales up to sheet area (`280ms` ease-out) with `20ms`-staggered icon entrance (`fade + scale 0.95 → 1.0`).
-- **6 built-in minimal pink live wallpapers** (in **Settings → Wallpaper** and **Edit Mode → Edit Wallpaper**), with static previews, slow battery-friendly motion paused when screen is off or backgrounded, plus **Gallery photo** picker:
-  1. **Blush Gradient** *(default)* — slowly breathing soft pink gradient.
-  2. **Rose Petals** — sparse soft petals drifting downward.
-  3. **Shooting Stars** — deep rose sky with stars and occasional shooting stars.
-  4. **Pink Clouds** — soft pink clouds drifting gently sideways.
-  5. **Heart Bubbles** — sparse translucent hearts rising slowly.
-  6. **Minimal Lines** — light blush canvas with delicate curved white lines.
+- Classic iOS 18 flat translucent style (no blur, no rim light, no refraction), smart dock hide (`250ms` ease-out), swipe-up search removed, anchored long-press menu (`0.9 → 1.0`, `220ms` ease-out), lifted icon (`1.08×`), `1.2°` Edit Mode jiggle, app open/close zoom (`300ms`/`280ms` ease-out), category folder stagger (`20ms`), and **6 built-in minimal pink live wallpapers** (`Blush Gradient` default, `Rose Petals`, `Shooting Stars`, `Pink Clouds`, `Heart Bubbles`, `Minimal Lines`) + static **Gallery photo**.
+
+### Version 8 — Complete Galaxy A33 Spec Pass (`90Hz`, `Add Apps`, Full-Screen App Library, 4 Scrollable To-Do Sizes)
+- **90Hz refresh rate preference**: politely requests the display's `90Hz` mode at native resolution (`1080×2400` on Samsung Galaxy A33).
+- **iOS pill buttons (`50dp`, `25dp` radius)** restored across primary/secondary buttons and App Library / Add Apps / Widget search pills.
+- **Curated first-run home screen**: `Phone`, `Messages`, `Camera`, `WhatsApp` in the dock and `Instagram`, `YouTube`, `Spotify`, `Gallery` on page 0; remaining installed apps sit cleanly in App Library until added.
+- **Add Apps picker**: Edit Mode menu now includes **Add Apps**, **Add Widget**, **Customise**, **Edit Wallpaper**, **Edit Pages**, and **Done**. Tap any app in the searchable picker (or long-press in App Library → **Add to Home Screen**) to add directly to the current home page.
+- **True full-screen App Library**: `HorizontalPager` fills the entire screen and `PageIndicator` + dock float over home pages only — App Library scrolls vertically all the way down past every folder label (including the last row) with no invisible dock gap. Back exits via reverse paging. **`Suggestions`** always fills up to **`3` large + `2×2` mini (`7` apps)**.
+- **Soft swipe-up bounce**: pulling up on home gives a gentle rubber-band bounce back with zero search overlay.
+- **Upgraded To-Do widget (all 4 sizes)**: Small **`2×2`**, Medium **`4×2`**, Large **`4×4`**, and Extra Large **`4×5`**, resizable on the grid. Task list scrolls vertically **inside** the widget with a soft bottom-edge fade (no `"see more"` cut-off), drag-handle reordering for active tasks, swipe-to-delete, liquid heart tick + single bounce + strikethrough, and date + remaining count on Large / Extra Large sizes.
 
 ---
 

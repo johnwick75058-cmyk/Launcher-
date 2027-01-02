@@ -15,34 +15,60 @@ class HomeLayoutManagerTest {
     private fun app(id: String) = AppEntry(id, "com.example.$id", "Main")
 
     @Test
-    fun reconcileInitializesDockAndPagesAndPreservesRemovedApps() {
-        val apps = listOf(app("phone"), app("msg"), app("cam"), app("wa"), app("a"), app("b"), app("c"))
+    fun reconcileInitializesDockAndCuratedPage0AndPreservesRemovedApps() {
+        val apps = listOf(
+            AppEntry("Phone", "com.samsung.android.dialer", "Main"),
+            AppEntry("Messages", "com.samsung.android.messaging", "Main"),
+            AppEntry("Camera", "com.sec.android.app.camera", "Main"),
+            AppEntry("WhatsApp", "com.whatsapp", "Main"),
+            AppEntry("Instagram", "com.instagram.android", "Main"),
+            AppEntry("YouTube", "com.google.android.youtube", "Main"),
+            AppEntry("Spotify", "com.spotify.music", "Main"),
+            AppEntry("Gallery", "com.sec.android.gallery3d", "Main"),
+            AppEntry("Extra", "com.example.extra", "Main")
+        )
         val candidates = DockCandidates(
-            phonePackage = "com.example.phone",
-            messagesPackage = "com.example.msg",
-            cameraPackage = "com.example.cam"
+            phonePackage = "com.samsung.android.dialer",
+            messagesPackage = "com.samsung.android.messaging",
+            cameraPackage = "com.sec.android.app.camera"
         )
         val initial = HomeLayoutManager.reconcile(
             saved = null,
             allApps = apps,
             dockCandidates = candidates,
-            pageSize = 4
+            pageSize = 8
         )
         assertEquals(
-            listOf("com.example.phone/Main", "com.example.msg/Main", "com.example.cam/Main"),
+            listOf(
+                "com.samsung.android.dialer/Main",
+                "com.samsung.android.messaging/Main",
+                "com.sec.android.app.camera/Main",
+                "com.whatsapp/Main"
+            ),
             initial.dockKeys
         )
-        assertEquals(listOf(listOf("com.example.wa/Main", "com.example.a/Main", "com.example.b/Main", "com.example.c/Main")), initial.pages)
+        assertEquals(
+            listOf(
+                listOf(
+                    "com.instagram.android/Main",
+                    "com.google.android.youtube/Main",
+                    "com.spotify.music/Main",
+                    "com.sec.android.gallery3d/Main"
+                )
+            ),
+            initial.pages
+        )
+        assertFalse(HomeLayoutManager.isOnHome(initial, "com.example.extra/Main"))
 
         // Removing an app from home adds it to removedKeys and keeps it off home on next reconcile
-        val removed = HomeLayoutManager.removeFromHome(initial, "com.example.b/Main")
-        assertFalse(HomeLayoutManager.isOnHome(removed, "com.example.b/Main"))
-        val afterRestart = HomeLayoutManager.reconcile(removed, apps, candidates, pageSize = 4)
-        assertFalse(HomeLayoutManager.isOnHome(afterRestart, "com.example.b/Main"))
+        val removed = HomeLayoutManager.removeFromHome(initial, "com.spotify.music/Main")
+        assertFalse(HomeLayoutManager.isOnHome(removed, "com.spotify.music/Main"))
+        val afterRestart = HomeLayoutManager.reconcile(removed, apps, candidates, pageSize = 8)
+        assertFalse(HomeLayoutManager.isOnHome(afterRestart, "com.spotify.music/Main"))
 
-        // Adding back restores it cleanly
-        val reAdded = HomeLayoutManager.addToHome(afterRestart, "com.example.b/Main", pageSize = 4)
-        assertTrue(HomeLayoutManager.isOnHome(reAdded, "com.example.b/Main"))
+        // Adding back restores it cleanly on the requested page
+        val reAdded = HomeLayoutManager.addToHomeOnPage(afterRestart, "com.example.extra/Main", targetPageIndex = 0, pageSize = 8)
+        assertTrue(HomeLayoutManager.isOnHome(reAdded, "com.example.extra/Main"))
     }
 
     @Test

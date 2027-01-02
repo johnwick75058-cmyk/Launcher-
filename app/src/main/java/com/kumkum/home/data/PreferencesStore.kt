@@ -292,7 +292,7 @@ class PreferencesStore(context: Context) {
                         providerComponent = wObj.optString("provider", ""),
                         pageIndex = wObj.optInt("pageIndex", 0).coerceAtLeast(0),
                         colSpan = wObj.optInt("colSpan", 2).coerceIn(1, 4),
-                        rowSpan = wObj.optInt("rowSpan", 2).coerceIn(1, 4)
+                        rowSpan = wObj.optInt("rowSpan", 2).coerceIn(1, 5)
                     )
                 )
             }
@@ -318,6 +318,7 @@ class PreferencesStore(context: Context) {
                     put("text", t.text)
                     put("done", t.isDone)
                     put("createdAt", t.createdAt)
+                    put("sortOrder", t.sortOrder)
                     if (t.completedAt != null) put("completedAt", t.completedAt)
                 }
             )
@@ -336,7 +337,17 @@ class PreferencesStore(context: Context) {
                 val text = obj.optString("text")
                 if (id.isBlank() || text.isBlank()) continue
                 val completedAt = if (obj.has("completedAt")) obj.optLong("completedAt") else null
-                result.add(TodoItem(id, text, obj.optBoolean("done", false), obj.optLong("createdAt", 0L), completedAt))
+                val sortOrder = obj.optInt("sortOrder", i)
+                result.add(
+                    TodoItem(
+                        id = id,
+                        text = text,
+                        isDone = obj.optBoolean("done", false),
+                        createdAt = obj.optLong("createdAt", 0L),
+                        completedAt = completedAt,
+                        sortOrder = sortOrder
+                    )
+                )
             }
             result
         } catch (_: Exception) {

@@ -66,16 +66,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish GitHub Release v7
+      - name: Publish GitHub Release v8
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
-          if gh release view v7 >/dev/null 2>&1; then
-            gh release upload v7 "$APK" --clobber
+          if gh release view v8 >/dev/null 2>&1; then
+            gh release upload v8 "$APK" --clobber
           else
-            gh release create v7 "$APK" \
+            gh release create v8 "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "Kumkum Home v7" \
-              --notes "Direct download for the debug-signed Kumkum Home Version 7 release APK (app-release.apk, v7.0.0 code 7): classic iOS 18 flat translucent style, 6 built-in pink live wallpapers + gallery photo, dock auto-hide, swipe-up removed, anchored menu, app zoom, and critically-damped motion."
+              --title "Kumkum Home v8" \
+              --notes "Direct download for the debug-signed Kumkum Home Version 8 release APK (app-release.apk, v8.0.0 code 8): complete Samsung Galaxy A33 (1080x2400, 90Hz) iOS 18 launcher with 25dp pills, Add Apps picker, curated first-run page, full-screen vertically scrolling App Library with always-full Suggestions, and scrollable drag-reorderable To-Do widget in 2x2, 4x2, 4x4, and 4x5 sizes."
           fi

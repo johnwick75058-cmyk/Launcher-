@@ -45,4 +45,21 @@ class TodoLogicTest {
         val removed = TodoLogic.deleteTask(list, list[1].id)
         assertEquals(listOf("Keep"), removed.map { it.text })
     }
+
+    @Test
+    fun reorderTaskMovesActiveItemsWhileKeepingDoneAtBottom() {
+        var list = TodoLogic.addTask(emptyList(), "One", nowMillis = 10L)
+        list = TodoLogic.addTask(list, "Two", nowMillis = 20L)
+        list = TodoLogic.addTask(list, "Three", nowMillis = 30L)
+        list = TodoLogic.addTask(list, "DoneItem", nowMillis = 40L)
+        val doneId = list.first { it.text == "DoneItem" }.id
+        list = TodoLogic.toggleTask(list, doneId, nowMillis = 50L)
+
+        val threeId = list.first { it.text == "Three" }.id
+        val oneId = list.first { it.text == "One" }.id
+        val reordered = TodoLogic.reorderTask(list, draggedId = threeId, targetId = oneId)
+
+        assertEquals(listOf("Three", "One", "Two", "DoneItem"), reordered.map { it.text })
+        assertTrue(reordered.last().isDone)
+    }
 }

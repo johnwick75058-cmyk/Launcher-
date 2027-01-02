@@ -48,9 +48,9 @@ object ConcentricMetrics {
     val DockIconRadius = concentricRadius(DockOuterRadius, DockPadding, DockBorderWidth)
     val DockIconSize = 60.dp
 
-    // iOS 18 rounded-rect buttons (50dp height, 14dp radius) & App Library search pill (25dp radius)
+    // iOS pill buttons & App Library search pill: 50dp height, 25dp radius - 4dp - 1dp = 20dp (>= 12.5dp)
     val ButtonHeight = Spacing.ButtonHeight
-    val ButtonRadius = 14.dp
+    val ButtonRadius = 25.dp
     val SearchPillHeight = Spacing.ButtonHeight
     val SearchPillRadius = 25.dp
     val SearchPillBorderWidth = 1.dp

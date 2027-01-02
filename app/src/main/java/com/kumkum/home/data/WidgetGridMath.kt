@@ -7,7 +7,7 @@ import kotlin.math.ceil
  */
 object WidgetGridMath {
     const val MAX_COLUMNS = 4
-    const val MAX_ROWS = 4
+    const val MAX_ROWS = 5
 
     fun spanForMinSize(
         minWidthDp: Int,

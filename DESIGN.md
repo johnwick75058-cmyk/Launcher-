@@ -1,82 +1,92 @@
 # Kumkum Home — Design System (`DESIGN.md`)
 
-A calm, classic **iOS 18**-inspired pink home-screen launcher designed for one person's Android phone. Surfaces are flat, soft, and translucent with thin hairline borders and gentle shadows.
+**Target device:** Samsung Galaxy A33 (6.4 inch, `1080×2400`, `90Hz`), Android 8.0 (API 26)+, portrait only.
+**Language:** English (India) — normal system English. No Hindi UI text.
+**Aesthetic:** Classic, calm **iOS 18** home screen — minimal pink, flat soft translucent surfaces, hairline borders, soft shadows. **No heavy blur, no rim light, no refraction, and no glowing edges.**
 
 ---
 
-## 1. Colours
+## 1. Colour Palette
 
-| Role | Value | Usage |
-|---|---|---|
-| Sky Gradient | Deep Rose `#7A1E42` (top) → Blush `#F9D3E0` (bottom) | Default backdrop & minimal live wallpapers |
-| Translucent Dock & Folders | `#FFFFFF` at `~25%` opacity (`#40FFFFFF`) | Flat translucent dock, folders, cards, App Library tiles |
-| Modal Menus & Sheets | Deep Rose `#E63C1124` (flat translucent) | High-contrast context menus, Settings, pickers, category sheets |
-| Hairline Borders | `#FFFFFF` at `22%` opacity (`#38FFFFFF`) | Thin `0.75–1dp` outlines, menu separators (`#33FFFFFF`) |
-| Accent Heart Pink | `#E91E63` | Small use only: primary buttons, liquid heart fill, Study dot |
-| Text | White `#FFFFFF` on dark/sky/accent; Deep Rose `#5C1533` on white pills | Never place pink text on a pink background |
+- **Background sky gradient:** Deep rose `#7A1E42` (top) → blush `#F9D3E0` (bottom), drawn across the 6 built-in minimal pink live wallpapers (default: **Blush Gradient**) or an optional gallery photo with a subtle veil for contrast.
+- **Surfaces (flat translucent):** Soft translucent white-pink over wallpaper (`~25%` white for dock and App Library folders), hairline borders (`0.75–1dp` `#FFFFFF38`), gentle elevation shadows.
+- **Accent heart pink:** `#E91E63` (~10% of screen max) — reserved for small actions, primary pill buttons, the Study pill dot, liquid hearts, and selected indicators.
+- **Text hierarchy:**
+  - White `#FFFFFF` on dark/gradient backgrounds and translucent surfaces over dark sky.
+  - Deep rose `#5C1533` on light surfaces (never pink text on pink background).
+  - Soft text shadow beneath icon labels and header numerals for legibility over every wallpaper.
 
 ---
 
-## 2. Concentric Corners
+## 2. Concentric Corners Rule
 
-Every nested rounded container obeys both invariants (verified by `ConcentricShapeTest`):
+Every nested rounded container obeys both invariants strictly:
 
 ```text
-inner radius = outer radius − padding − border width
+inner radius = outer radius - padding - border width
 inner radius >= outer radius / 2
 ```
 
-| Surface | Outer | Padding | Border | Inner |
-|---|---|---|---|---|
-| Floating Dock | `36dp` | `12dp` | `1dp` | `23dp` (`>= 18dp`) |
-| Menus & Sheets | `28dp` | `8dp` / `12dp` | `1dp` | `19dp` / `15dp` (`>= 14dp`) |
-| Cards (To Do, Reminders, Big Message, Study) | `28dp` | `16dp` | `1dp` | `14dp` (floored to `>= 14dp`) |
-| App Library Category Card | `32dp` | `12dp` | `1dp` | `19dp` (`>= 16dp`) |
-| App Library Mini Cluster → Mini Tile | `16dp` | `4dp` | `1dp` | `11dp` (`>= 8dp`) |
-| Setup Card | `28dp` | `12dp` | `1dp` | `15dp` (`>= 14dp`) |
-| Edit Mode Menu | `28dp` | `8dp` | `1dp` | `19dp` (`>= 14dp`) |
+Shared tokens in `ConcentricShape.kt`:
+- **Floating dock pill:** `36dp` outer, `12dp` padding, `0.75–1dp` hairline border → `23dp` inner (`>= 18dp`).
+- **App Library category folders:** `32dp` outer, `12dp` padding, `0.75dp` border → `19dp` inner (`>= 16dp`). Bottom-right `2×2` mini cluster: `16dp` outer, `4dp` padding → `11dp` mini icon radius.
+- **Menus, sheets, cards (To Do, Reminders, From Vansh, Study, Add Apps, Settings):** `28dp` outer, `12–16dp` padding, `0.75–1dp` border → `14–15dp` inner (`>= 14dp`).
+- **iOS pill buttons & search pills:** Height `50dp`, radius `25dp`.
+- **App icon tiles:** Equal squircle size across home pages, dock, and App Library; corner radius `~22%` of tile size; flat (no box/tile behind icons).
 
 ---
 
-## 3. Surfaces, Buttons, Menus & Icons
+## 3. Spacing, Grid & Touch Targets
 
-- **Flat iOS 18 surfaces**: Soft translucent fills, hairline borders, and gentle elevation shadows. No blur passes, no rim lighting, no specular shine, and no glowing edges.
-- **Icons**: Classic iOS squircle (`~22%` corner radius), **flat** with **no tile or frame behind them**. Labels are `12sp` White, one line, soft drop shadow. Dock icons match home grid tile size.
-- **Buttons**: Simple iOS 18 rounded rectangles (`14dp` radius, `50dp` height), flat fills, `16sp` Medium centred label. Primary button is solid `#E91E63` with `#FFFFFF` text. Press scale `0.96` in `90ms` (ease-out), spring back. Disabled at `40%` opacity.
-- **Menus & Sheets**: Flat translucent `28dp` rounded containers. Menu rows are `52dp` tall with `22dp` icons, `16sp` labels, and `#FFFFFF33` hairline separators.
-- **Cards**: `28dp` radius, `16dp` padding, wrap-content height. To Do displays at most **3 tasks** plus an `"and X more"` line.
-- **Spacing**: `4dp` grid (`4`, `8`, `12`, `16`, `20`, `24`, `32`), `20dp` screen side margin, minimum `48dp` touch targets.
-- **Typography**: One family (`FontFamily.SansSerif`). Thin large clock with tabular numerals (`tnum`). Category labels `14sp` White. Body copy `>= 14sp`. Big message `34sp`.
+- **Spacing scale:** `4dp` grid (`4 / 8 / 12 / 16 / 20 / 24 / 32dp`).
+- **Screen side margin:** `20dp`.
+- **Home grid:** `4` columns, rows computed dynamically from available height on `1080×2400` above the reserved dock area so no icon row ever clips or underlaps.
+- **Menu rows:** `52dp` height with hairline `#FFFFFF33` separators.
+- **Minimum touch target:** `48dp × 48dp` across buttons, `+`, close controls, and actions.
 
 ---
 
-## 4. Motion (iOS 18 Curves — No Linear Easing)
+## 4. Typography
 
-Every animation is interruptible and follows the finger. Curves use critically-damped springs or ease-out — never linear, and never more than one gentle settle.
+- **Family:** Single clean sans-serif family throughout.
+- **Clock:** Large, thin numerals with **tabular figures** (`tnum`) so digits never jump when rolling.
+- **Body / controls:** `14–16sp` (`16sp` medium on pill buttons and menu rows).
+- **Icon labels:** `12sp` white, single line with soft shadow.
+- **Category labels:** `14sp` white centred below every App Library folder including the last row.
+- **Big message from Vansh:** `~34sp` inside a soft pink `28dp` card.
+
+---
+
+## 5. Components & Built-in Features
+
+- **Buttons:** iOS pill (`50dp` height, `25dp` radius), flat fill, hairline border, `16sp` medium label. Primary: solid `#E91E63`, white text. Press scale `0.96` in `90ms` ease-out, critically-damped spring back. Disabled at `40%` opacity.
+- **Dock:** Floating `4`-slot pill (`Phone`, `Messages`, `Camera`, `WhatsApp`), hides with slide down + fade (`250ms` ease-out) in App Library and category/modal sheets; returns on home pages.
+- **Add Apps & first-run page:** First-run home pre-filled with `Phone`, `Messages`, `Camera`, `WhatsApp` (dock) and `Instagram`, `YouTube`, `Spotify`, `Gallery` (page 0); all other apps live in App Library. Edit Mode menu offers **Add Apps**, **Add Widget**, **Customise**, **Edit Wallpaper**, **Edit Pages**, and **Done**.
+- **App Library (separate full screen):** Reached by swiping left past the last home page; scrolls vertically all the way to the bottom (dock hidden throughout). Pinned top `"App Library"` `25dp` search pill; `Suggestions` always filled to `3` large + `2×2` mini (`7` apps), followed by `Recently Added`, `Social`, `Utilities`, `Productivity & Finance`, `Photo & Video`, `Music`, `Study`, `Shopping`, `Games`, and `Other`. Swipe right or Back exits via reverse paging.
+- **To-Do widget:** Four sizes — Small (`2×2`), Medium (`4×2`), Large (`4×4`), Extra Large (`4×5`) — resizable on the grid. Vertically scrollable inside the widget with a soft bottom-edge fade (no `"see more"` cut-off). `+` to add, liquid heart tick + single bounce + strikethrough, swipe to delete, drag handle to reorder. Large sizes show today's date and remaining count.
+- **6 built-in minimal pink live wallpapers** (no image files, paused when screen off, backgrounded, or during page swipe): `Blush Gradient` (default), `Rose Petals`, `Shooting Stars`, `Pink Clouds`, `Heart Bubbles`, `Minimal Lines`, plus static **Gallery photo**.
+
+---
+
+## 6. Motion Tokens (90Hz-ready, zero linear animations)
+
+Every animation is interruptible and uses ease-out or critically-damped spring curves — **no linear easing, no repeated wobbling**.
 
 | Interaction | Spec |
 |---|---|
-| **Page swipe** | 1:1 finger tracking + subtle wallpaper parallax (`~0.12x`); critically-damped spring settle (`damping 1.0, stiffness 380`, `~350ms`, zero wobble). Page dots **crossfade** (`220ms`, ease-out). |
-| **Dock show / hide** | Slides down and fades out (`250ms`, ease-out) when entering App Library, menus, or sheets; slides up + fades back on home pages. |
-| **App open / close** | Shared-element zoom: icon scales up and fades out (`300ms`, ease-out); resuming zooms gently back to the icon position (`280ms`, ease-out). |
-| **Long-press menu** | Scales `0.9 → 1.0` with fade (`220ms`, ease-out), anchored near the icon. Background dims softly while the icon lifts (`1.08×`) with soft shadow. |
-| **Edit mode jiggle** | Slow, subtle `1.2°` rotation (`~380ms` ease-in-out half-cycle). |
-| **Folder / category open** | Scales smoothly up to sheet area (`280ms`, ease-out); icons stagger in with `20ms` delay each (`fade + scale 0.95 → 1.0`). |
-| **Button / icon press** | Button `0.96` (`90ms`), icon `0.92` (`90ms`), spring back. |
-| **Number roll** | Only changed digits roll vertically (`250ms`, ease-out). |
-| **Heart fill / Hold-to-end** | Rising fill + one soft bounce; `1000ms` ease-out hold-to-end (Study pill). |
-
----
-
-## 5. Built-in Minimal Pink Live Wallpapers
-
-Six lightweight vector/gradient wallpapers plus **Gallery Photo** (default: **Blush Gradient**):
-
-1. **Blush Gradient** — soft pink gradient breathing very slowly.
-2. **Rose Petals** — a few soft petals drifting down gently.
-3. **Shooting Stars** — deep rose sky, tiny stars, occasional shooting star.
-4. **Pink Clouds** — soft pink cloud shapes drifting sideways very slowly.
-5. **Heart Bubbles** — tiny translucent hearts rising slowly, sparse.
-6. **Minimal Lines** — clean light pink with thin white curved lines, almost still.
-
-All live motion pauses automatically when the screen is off or another app is open, and shifts softly with horizontal parallax during page swipes.
+| Page swipe | `1:1` finger tracking + subtle background parallax, critically-damped spring `~350ms` (no overshoot); dots crossfade `220ms` |
+| Swipe up on home | Soft rubber-band vertical bounce only (no swipe-up search) |
+| Dock hide / show | Slide down/up + fade `250ms` ease-out |
+| App open / close | Icon scales up & fades into app (`300ms` ease-out); resume returns to icon (`280ms` ease-out) |
+| Long-press menu | Scale `0.9 → 1.0` + fade `220ms` ease-out anchored at lifted icon (`1.08×` + shadow) |
+| Folder / category sheet | Scale up (`280ms` ease-out), behind screen scales to `0.92` + dim; inner icons stagger `20ms` (`fade + scale 0.95 → 1.0`) |
+| Icon press | Scale `0.92` in `90ms` ease-out, spring back |
+| Edit mode jiggle | Calm `1.2°` slow rotation (`380ms` half-cycle ease-in-out) |
+| Number roll | Only changed digits roll, `250ms` |
+| Icon pack switch | Crossfade `200ms` |
+| Skeleton placeholder | Exact card shape, crossfade `200ms` |
+| To-Do tick & Study finish | Liquid rising heart fill + single soft bounce |
+| Important-day border pulse | Slow `2s` hairline cycle (`1000ms` up/down) |
+| Study timer end early | Hold-to-confirm `1s` (releasing early cancels) |
+| Shooting stars | `900ms` streak every `6–10s` (`18–26s` in Study mode) |
+| Study icon fade | `35%` opacity + slight desaturation; fades back in `400ms` |

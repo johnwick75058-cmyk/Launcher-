@@ -111,17 +111,18 @@ fun WidgetPickerOverlay(
 
     val builtinSmallLabel = stringResource(R.string.widget_todo_small)
     val builtinWideLabel = stringResource(R.string.widget_todo_wide)
+    val builtinLargeLabel = stringResource(R.string.widget_todo_large)
+    val builtinXLargeLabel = stringResource(R.string.widget_todo_xlarge)
     val builtinGroupLabel = stringResource(R.string.widget_picker_builtin)
 
     val q = searchQuery.trim().lowercase()
-    val showSmallTodo = q.isEmpty() ||
-        builtinSmallLabel.lowercase().contains(q) ||
+    val todoMatch = q.isEmpty() ||
         builtinGroupLabel.lowercase().contains(q) ||
         "to do".contains(q) || "todo".contains(q)
-    val showWideTodo = q.isEmpty() ||
-        builtinWideLabel.lowercase().contains(q) ||
-        builtinGroupLabel.lowercase().contains(q) ||
-        "to do".contains(q) || "todo".contains(q)
+    val showSmallTodo = todoMatch || builtinSmallLabel.lowercase().contains(q)
+    val showWideTodo = todoMatch || builtinWideLabel.lowercase().contains(q) || "medium".contains(q)
+    val showLargeTodo = todoMatch || builtinLargeLabel.lowercase().contains(q) || "large".contains(q)
+    val showXLargeTodo = todoMatch || builtinXLargeLabel.lowercase().contains(q) || "extra".contains(q) || "xl".contains(q)
 
     val filteredGroups = remember(groups, q) {
         if (q.isEmpty()) {
@@ -211,18 +212,17 @@ fun WidgetPickerOverlay(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Concentric search bar
+                // Concentric search bar (iOS pill radius 25dp)
                 GlassContainer(
-                    cornerRadius = ConcentricMetrics.SheetInnerRadius,
-                    borderWidth = 1.dp,
-                    blurRadius = 14.dp,
+                    cornerRadius = ConcentricMetrics.SearchPillRadius,
+                    borderWidth = 0.75.dp,
                     topTint = KumkumColors.SearchGlassTop,
                     bottomTint = KumkumColors.SearchGlassBottom,
                     borderTopColor = KumkumColors.SearchBorderTop,
                     borderBottomColor = KumkumColors.SearchBorderBottom,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(ConcentricMetrics.SearchPillHeight)
                 ) {
                     Row(
                         modifier = Modifier
@@ -278,11 +278,12 @@ fun WidgetPickerOverlay(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                val showAnyTodo = showSmallTodo || showWideTodo || showLargeTodo || showXLargeTodo
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    if (showSmallTodo || showWideTodo) {
+                    if (showAnyTodo) {
                         item(key = "builtin_header") {
                             GroupHeader(builtinGroupLabel)
                         }
@@ -303,6 +304,26 @@ fun WidgetPickerOverlay(
                                     sizeLabel = stringResource(R.string.widget_size_label, 4, 2),
                                     isWide = true,
                                     onClick = { onPickBuiltInTodo(WidgetKind.TODO_WIDE) }
+                                )
+                            }
+                        }
+                        if (showLargeTodo) {
+                            item(key = "builtin_todo_large") {
+                                BuiltInTodoPickerRow(
+                                    title = builtinLargeLabel,
+                                    sizeLabel = stringResource(R.string.widget_size_label, 4, 4),
+                                    isWide = true,
+                                    onClick = { onPickBuiltInTodo(WidgetKind.TODO_LARGE) }
+                                )
+                            }
+                        }
+                        if (showXLargeTodo) {
+                            item(key = "builtin_todo_xlarge") {
+                                BuiltInTodoPickerRow(
+                                    title = builtinXLargeLabel,
+                                    sizeLabel = stringResource(R.string.widget_size_label, 4, 5),
+                                    isWide = true,
+                                    onClick = { onPickBuiltInTodo(WidgetKind.TODO_XLARGE) }
                                 )
                             }
                         }
@@ -342,7 +363,7 @@ fun WidgetPickerOverlay(
                             }
                         }
 
-                        if (!showSmallTodo && !showWideTodo && filteredGroups.isEmpty()) {
+                        if (!showAnyTodo && filteredGroups.isEmpty()) {
                             item(key = "empty") {
                                 Text(
                                     text = stringResource(R.string.widget_picker_empty),

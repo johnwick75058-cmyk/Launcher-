@@ -5,7 +5,9 @@ import androidx.compose.runtime.Immutable
 enum class WidgetKind {
     APP_WIDGET,
     TODO_SMALL,
-    TODO_WIDE
+    TODO_WIDE,
+    TODO_LARGE,
+    TODO_XLARGE
 }
 
 @Immutable
@@ -25,7 +27,8 @@ data class TodoItem(
     val text: String,
     val isDone: Boolean = false,
     val createdAt: Long = 0L,
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    val sortOrder: Int = 0
 )
 
 @Immutable

@@ -184,14 +184,24 @@ object AppLibraryCategorizer {
 
         val result = ArrayList<AppLibrarySection>(AppCategory.entries.size)
 
-        // 1. Suggestions (most used)
+        // 1. Suggestions (most used first, always filled up to 3 large + 4 mini = 7 apps)
+        val suggestionTarget = maxSuggestions.coerceAtLeast(7)
+        val priorityPackages = listOf(
+            "com.google.android.dialer", "com.samsung.android.dialer",
+            "com.google.android.apps.messaging", "com.samsung.android.messaging",
+            "com.sec.android.app.camera", "com.google.android.GoogleCamera",
+            "com.whatsapp", "com.instagram.android", "com.google.android.youtube",
+            "com.spotify.music", "com.sec.android.gallery3d", "com.google.android.apps.photos",
+            "com.android.chrome", "com.android.settings"
+        )
+        val priorityIndex = priorityPackages.withIndex().associate { it.value to it.index }
         val suggested = allApps
-            .filter { (launchCounts[it.componentKey] ?: 0) > 0 }
             .sortedWith(
                 compareByDescending<AppEntry> { launchCounts[it.componentKey] ?: 0 }
+                    .thenBy { priorityIndex[it.packageName] ?: Int.MAX_VALUE }
                     .thenBy { it.label.lowercase() }
             )
-            .take(maxSuggestions)
+            .take(suggestionTarget)
         if (suggested.isNotEmpty()) {
             result.add(AppLibrarySection(AppCategory.SUGGESTIONS, suggested))
         }

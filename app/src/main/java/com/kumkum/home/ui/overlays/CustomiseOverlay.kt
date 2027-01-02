@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,7 @@ import com.kumkum.home.R
 import com.kumkum.home.data.IconPackManager
 import com.kumkum.home.model.IconPackInfo
 import com.kumkum.home.model.ImportantDay
+import com.kumkum.home.model.LiveWallpaperType
 import com.kumkum.home.model.MusicTrackerData
 import com.kumkum.home.model.StudyData
 import com.kumkum.home.model.TodoItem
@@ -72,6 +74,7 @@ import com.kumkum.home.ui.widgets.HeartGlyph
 import com.kumkum.home.ui.widgets.TodoTaskRow
 
 enum class SettingsTab {
+    WALLPAPERS,
     ICON_PACKS,
     TODO,
     MUSIC_MINUTES,
@@ -81,7 +84,7 @@ enum class SettingsTab {
 }
 
 /**
- * Unified concentric pink glass Settings hub covering Icon Packs, To Do,
+ * Unified iOS 18 Settings hub covering Wallpaper, Icon Packs, To Do,
  * Music Minutes, Study, Important Days, and Big Message from Vansh.
  */
 @Composable
@@ -89,6 +92,8 @@ fun CustomiseOverlay(
     initialTab: SettingsTab,
     iconPackManager: IconPackManager,
     selectedPackPackage: String,
+    selectedWallpaper: LiveWallpaperType,
+    customWallpaperBitmap: ImageBitmap?,
     todos: List<TodoItem>,
     importantDays: List<ImportantDay>,
     musicData: MusicTrackerData,
@@ -96,6 +101,9 @@ fun CustomiseOverlay(
     hasNotificationAccess: Boolean,
     vanshSenderAccount: String,
     nowMillis: Long,
+    onSelectWallpaper: (LiveWallpaperType) -> Unit,
+    onPickGalleryWallpaper: () -> Unit,
+    onOpenSystemWallpapers: () -> Unit,
     onSelectPack: (String) -> Unit,
     onOpenAddTodo: () -> Unit,
     onToggleTodo: (String) -> Unit,
@@ -212,6 +220,9 @@ fun CustomiseOverlay(
                         .padding(Spacing.Xs),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.Xs)
                 ) {
+                    SettingsSegmentPill(stringResource(R.string.settings_tab_wallpapers), activeTab == SettingsTab.WALLPAPERS, tabPillShape) {
+                        activeTab = SettingsTab.WALLPAPERS
+                    }
                     SettingsSegmentPill(stringResource(R.string.settings_tab_icons), activeTab == SettingsTab.ICON_PACKS, tabPillShape) {
                         activeTab = SettingsTab.ICON_PACKS
                     }
@@ -235,6 +246,16 @@ fun CustomiseOverlay(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 when (activeTab) {
+                    SettingsTab.WALLPAPERS -> {
+                        WallpaperPickerContent(
+                            selectedWallpaper = selectedWallpaper,
+                            customWallpaperBitmap = customWallpaperBitmap,
+                            onSelectWallpaper = onSelectWallpaper,
+                            onPickGalleryPhoto = onPickGalleryWallpaper,
+                            onOpenSystemWallpapers = onOpenSystemWallpapers
+                        )
+                    }
+
                     SettingsTab.ICON_PACKS -> {
                         Text(
                             text = stringResource(R.string.customise_subtitle),

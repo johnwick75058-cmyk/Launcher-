@@ -9,6 +9,7 @@ import com.kumkum.home.model.CustomIconSpec
 import com.kumkum.home.model.DailyMusicStats
 import com.kumkum.home.model.ImportantDay
 import com.kumkum.home.model.LauncherLayoutState
+import com.kumkum.home.model.LiveWallpaperType
 import com.kumkum.home.model.MusicSource
 import com.kumkum.home.model.MusicTrackerData
 import com.kumkum.home.model.PlacedWidget
@@ -35,7 +36,9 @@ data class LauncherPreferences(
     val vanshMessage: VanshMessage? = null,
     val vanshSenderAccount: String = "",
     val studyData: StudyData = StudyData(),
-    val appLaunchCounts: Map<String, Int> = emptyMap()
+    val appLaunchCounts: Map<String, Int> = emptyMap(),
+    val selectedWallpaper: LiveWallpaperType = LiveWallpaperType.DEFAULT,
+    val customWallpaperPath: String = ""
 )
 
 class PreferencesStore(context: Context) {
@@ -53,6 +56,8 @@ class PreferencesStore(context: Context) {
         val VANSH_SENDER_ACCOUNT = stringPreferencesKey("vansh_sender_account")
         val STUDY_DATA_JSON = stringPreferencesKey("study_data_json")
         val APP_LAUNCH_COUNTS_JSON = stringPreferencesKey("app_launch_counts_json")
+        val SELECTED_WALLPAPER = stringPreferencesKey("selected_wallpaper")
+        val CUSTOM_WALLPAPER_PATH = stringPreferencesKey("custom_wallpaper_path")
     }
 
     val preferencesFlow: Flow<LauncherPreferences> = dataStore.data.map { prefs ->
@@ -67,7 +72,9 @@ class PreferencesStore(context: Context) {
             vanshMessage = decodeVanshMessage(prefs[Keys.VANSH_MESSAGE_JSON]),
             vanshSenderAccount = prefs[Keys.VANSH_SENDER_ACCOUNT].orEmpty(),
             studyData = decodeStudyData(prefs[Keys.STUDY_DATA_JSON]),
-            appLaunchCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS_JSON])
+            appLaunchCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS_JSON]),
+            selectedWallpaper = LiveWallpaperType.fromId(prefs[Keys.SELECTED_WALLPAPER]),
+            customWallpaperPath = prefs[Keys.CUSTOM_WALLPAPER_PATH].orEmpty()
         )
     }
 
@@ -156,6 +163,15 @@ class PreferencesStore(context: Context) {
             val current = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS_JSON]).toMutableMap()
             current[componentKey] = (current[componentKey] ?: 0) + 1
             prefs[Keys.APP_LAUNCH_COUNTS_JSON] = encodeLaunchCounts(current)
+        }
+    }
+
+    suspend fun saveWallpaper(type: LiveWallpaperType, customPath: String? = null) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SELECTED_WALLPAPER] = type.id
+            if (customPath != null) {
+                prefs[Keys.CUSTOM_WALLPAPER_PATH] = customPath
+            }
         }
     }
 

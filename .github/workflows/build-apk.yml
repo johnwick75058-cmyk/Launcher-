@@ -66,16 +66,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish GitHub Release v6
+      - name: Publish GitHub Release v7
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
-          if gh release view v6 >/dev/null 2>&1; then
-            gh release upload v6 "$APK" --clobber
+          if gh release view v7 >/dev/null 2>&1; then
+            gh release upload v7 "$APK" --clobber
           else
-            gh release create v6 "$APK" \
+            gh release create v7 "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "Kumkum Home v6" \
-              --notes "Direct download for the debug-signed Kumkum Home Version 6 release APK (app-release.apk, v6.0.0 code 6): iPhone-style paging, App Library sections, Spotlight search, static frosted glass, and redesigned DESIGN.md polish."
+              --title "Kumkum Home v7" \
+              --notes "Direct download for the debug-signed Kumkum Home Version 7 release APK (app-release.apk, v7.0.0 code 7): classic iOS 18 flat translucent style, 6 built-in pink live wallpapers + gallery photo, dock auto-hide, swipe-up removed, anchored menu, app zoom, and critically-damped motion."
           fi

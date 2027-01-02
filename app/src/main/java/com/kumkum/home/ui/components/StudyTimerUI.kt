@@ -3,7 +3,6 @@ package com.kumkum.home.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -108,7 +107,7 @@ fun StudyPill(
                     holdProgress.snapTo(0f)
                     holdProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = HOLD_TO_END_MS, easing = LinearEasing)
+                        animationSpec = tween(durationMillis = HOLD_TO_END_MS, easing = FastOutSlowInEasing)
                     )
                     holdCompleted = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

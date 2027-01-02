@@ -210,6 +210,38 @@ class AppRepository(
         }
     }
 
+    suspend fun saveGalleryWallpaper(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            val decoded = decodeUriBitmap(uri, 1600) ?: return@withContext null
+            val outFile = File(appContext.filesDir, "custom_wallpaper_${System.currentTimeMillis()}.jpg")
+            // Remove older saved custom wallpaper files so storage stays tiny
+            appContext.filesDir.listFiles()?.forEach { f ->
+                if (f.name.startsWith("custom_wallpaper_") && f.name.endsWith(".jpg")) {
+                    f.delete()
+                }
+            }
+            FileOutputStream(outFile).use { stream ->
+                decoded.compress(Bitmap.CompressFormat.JPEG, 90, stream)
+            }
+            decoded.recycle()
+            outFile.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun loadWallpaperBitmap(filePath: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        if (filePath.isBlank()) return@withContext null
+        try {
+            val file = File(filePath)
+            if (!file.exists()) return@withContext null
+            val bmp = BitmapFactory.decodeFile(file.absolutePath) ?: return@withContext null
+            bmp.asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun invalidatePackage(packageName: String) {
         val pkgMarker = "||$packageName/"
         val packMarker = "pack:$packageName|"

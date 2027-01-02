@@ -65,16 +65,16 @@ fun ImportantDayBanner(
     val secondary = activeReminders.getOrNull(1)
     val extraCount = (activeReminders.size - 2).coerceAtLeast(0)
 
-    // Slow gentle ~2 second pulse cycle (1000ms up + 1000ms down)
-    val pulseTransition = rememberInfiniteTransition(label = "reminderRimPulse")
-    val rimAlpha by pulseTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.92f,
+    // Slow gentle ~2 second hairline opacity cycle (1000ms up + 1000ms down)
+    val pulseTransition = rememberInfiniteTransition(label = "reminderBorderPulse")
+    val borderPulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.52f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "rimAlpha"
+        label = "borderPulseAlpha"
     )
 
     val softShadow = remember {
@@ -103,24 +103,22 @@ fun ImportantDayBanner(
             .drawWithContent {
                 drawContent()
                 val r = outerRadius.toPx()
-                // Gentle pulsing rim glow drawn over border without triggering recomposition
                 drawRoundRect(
-                    color = Color(0xFFFFF2F7).copy(alpha = rimAlpha * 0.85f),
+                    color = Color.White.copy(alpha = borderPulseAlpha),
                     cornerRadius = CornerRadius(r, r),
-                    style = Stroke(width = 1.8.dp.toPx())
+                    style = Stroke(width = 1.dp.toPx())
                 )
             }
     ) {
         GlassContainer(
             cornerRadius = outerRadius,
             borderWidth = ConcentricMetrics.ReminderBorderWidth,
-            blurRadius = 22.dp,
-            topTint = Color(0x6BFFEAF3),
-            bottomTint = Color(0x47F9C1D7),
-            fallbackTopTint = Color(0x7DFFEDF5),
-            fallbackBottomTint = Color(0x5CF6BBD2),
-            borderTopColor = Color(0xAAFFFFFF),
-            borderBottomColor = Color(0x44FFDCEB),
+            topTint = KumkumColors.GlassSurface,
+            bottomTint = KumkumColors.GlassSurface,
+            fallbackTopTint = KumkumColors.GlassSurface,
+            fallbackBottomTint = KumkumColors.GlassSurface,
+            borderTopColor = KumkumColors.GlassBorder,
+            borderBottomColor = KumkumColors.GlassBorder,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

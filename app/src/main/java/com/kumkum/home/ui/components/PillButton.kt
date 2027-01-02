@@ -1,7 +1,7 @@
 package com.kumkum.home.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -24,8 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -37,9 +40,12 @@ import com.kumkum.home.ui.theme.ConcentricMetrics
 import com.kumkum.home.ui.theme.KumkumColors
 import com.kumkum.home.ui.theme.Spacing
 
+private val IosEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
 /**
- * DESIGN.md iOS pill button: height 50dp, radius 25dp, soft shadow, 16sp Medium label,
- * press scale 0.96 in 90ms + spring back, disabled at 40% opacity.
+ * Classic iOS 18 rounded-rectangle button:
+ * flat fill, no shine, primary solid #E91E63 with white text,
+ * press scale 0.96 in 90ms ease-out + critically-damped spring back, disabled at 40%.
  */
 @Composable
 fun KumkumPillButton(
@@ -57,97 +63,51 @@ fun KumkumPillButton(
 
     LaunchedEffect(isPressed, enabled) {
         if (isPressed && enabled) {
-            scale.animateTo(0.96f, tween(durationMillis = 90, easing = FastOutSlowInEasing))
+            scale.animateTo(0.96f, tween(durationMillis = 90, easing = IosEaseOut))
         } else {
-            scale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 480f))
+            scale.animateTo(1f, spring(dampingRatio = 1.0f, stiffness = 420f))
         }
     }
 
-    val shape = RoundedCornerShape(ConcentricMetrics.ButtonRadius)
-    val contentColor = if (primary) KumkumColors.SoftWhite else KumkumColors.SoftWhite
+    val shape = RoundedCornerShape(14.dp)
+    val bgColor = if (primary) KumkumColors.AccentHeartPink else KumkumColors.GlassSurface
 
-    val baseModifier = modifier
-        .height(ConcentricMetrics.ButtonHeight)
-        .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-            alpha = if (enabled) 1f else 0.40f
-        }
-        .shadow(
-            elevation = if (primary) 6.dp else 4.dp,
-            shape = shape,
-            ambientColor = Color(0x333A0A1E),
-            spotColor = Color(0x3D3A0A1E)
-        )
-
-    if (primary) {
-        Row(
-            modifier = baseModifier
-                .clip(shape)
-                .background(KumkumColors.AccentHeartPink)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick
-                )
-                .padding(horizontal = Spacing.Xl),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            leadingContent?.invoke(this)
-            Text(
-                text = text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
-                    color = contentColor
-                )
-            )
-            trailingContent?.invoke(this)
-        }
-    } else {
-        GlassContainer(
-            shape = shape,
-            borderWidth = 1.dp,
-            topTint = KumkumColors.GlassSurface,
-            bottomTint = KumkumColors.GlassPinkTintBottom,
-            borderTopColor = KumkumColors.GlassBorder,
-            borderBottomColor = KumkumColors.GlassBorderBottom,
-            modifier = baseModifier
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(ConcentricMetrics.ButtonHeight)
-                    .padding(horizontal = Spacing.Xl)
-                    .align(Alignment.Center),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                leadingContent?.invoke(this)
-                Text(
-                    text = text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 16.sp,
-                        color = contentColor
-                    )
-                )
-                trailingContent?.invoke(this)
+    Row(
+        modifier = modifier
+            .height(ConcentricMetrics.ButtonHeight)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                alpha = if (enabled) 1f else 0.40f
             }
-        }
+            .clip(shape)
+            .background(bgColor)
+            .then(
+                if (primary) Modifier else Modifier.border(0.75.dp, KumkumColors.GlassBorder, shape)
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            )
+            .padding(horizontal = Spacing.Xl),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        leadingContent?.invoke(this)
+        Text(
+            text = text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Medium,
+                fontSize = 16.sp,
+                color = KumkumColors.SoftWhite
+            )
+        )
+        trailingContent?.invoke(this)
     }
 }
 
@@ -158,7 +118,7 @@ fun ChevronRightVectorIcon(
 ) {
     Canvas(modifier = modifier) {
         val stroke = 1.8.dp.toPx()
-        val path = androidx.compose.ui.graphics.Path().apply {
+        val path = Path().apply {
             moveTo(size.width * 0.34f, size.height * 0.22f)
             lineTo(size.width * 0.66f, size.height * 0.50f)
             lineTo(size.width * 0.34f, size.height * 0.78f)
@@ -166,11 +126,7 @@ fun ChevronRightVectorIcon(
         drawPath(
             path = path,
             color = color,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                width = stroke,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                join = androidx.compose.ui.graphics.StrokeJoin.Round
-            )
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
 }

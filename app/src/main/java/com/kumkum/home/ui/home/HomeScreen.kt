@@ -4,8 +4,8 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.spring
@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,18 +109,20 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val GRID_COLUMNS = 4
-private const val JIGGLE_MAX_DEGREES = 2.0f
-private const val JIGGLE_SETTLE_MS = 200
+private const val JIGGLE_MAX_DEGREES = 1.2f
+private const val JIGGLE_HALF_CYCLE_MS = 380
+private const val JIGGLE_SETTLE_MS = 220
 private const val EDGE_TURN_DELAY_MS = 420L
+private val IosEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 private val SlotSlideSpring = spring<IntOffset>(
-    dampingRatio = 0.80f,
-    stiffness = 420f
+    dampingRatio = 1.0f,
+    stiffness = 400f
 )
 
 private val PageSettleSpring = spring<Float>(
-    dampingRatio = 0.88f,
-    stiffness = 420f
+    dampingRatio = 1.0f,
+    stiffness = 380f
 )
 
 private data class DragPayload(
@@ -130,12 +133,13 @@ private data class DragPayload(
 )
 
 /**
- * Version 6 iPhone-style Home Screen:
+ * Version 7 classic iOS 18 Home Screen:
  * - Horizontal home pages followed by App Library as the final page (soft bounce past end).
  * - Exact screen-fit 4-column grid calculated from remaining height above the reserved dock.
- * - Uniform squircle icon tile sizes across home pages, dock, App Library, and Spotlight.
- * - Floating glass dock (36dp radius, 12dp padding, concentric inner corners) outside the pager.
- * - Reports pager scroll state so shooting stars pause during page swipes.
+ * - Uniform flat squircle icon tile sizes across home pages, dock, and App Library.
+ * - Flat translucent iOS 18 dock (36dp radius, 12dp padding, concentric inner corners) outside the pager.
+ * - Dock slides down and fades out (250ms ease-out) in App Library or when any overlay is open.
+ * - Reports pager scroll state and horizontal parallax fraction to the minimal live wallpaper layer.
  */
 @Composable
 fun HomeScreen(
@@ -164,6 +168,7 @@ fun HomeScreen(
     todos: List<TodoItem>,
     iconVersion: Int,
     isEditing: Boolean,
+    hideDockForOverlay: Boolean = false,
     onEnterEditMode: () -> Unit,
     onExitEditMode: () -> Unit,
     onOpenAddWidget: () -> Unit,
@@ -178,8 +183,8 @@ fun HomeScreen(
     onStudyBlockedTap: () -> Unit,
     onVanshMessageTap: () -> Unit,
     onVanshMessageDismiss: (String) -> Unit,
-    onAppClick: (AppEntry) -> Unit,
-    onAppLongClick: (AppEntry) -> Unit,
+    onAppClick: (AppEntry, Rect?) -> Unit,
+    onAppLongClick: (AppEntry, Rect?) -> Unit,
     onRemoveFromHome: (String) -> Unit,
     onMoveIconToGridSlot: (draggedKey: String, targetPageIndex: Int, targetSlotIndex: Int, pageSize: Int) -> Unit,
     onDropIconOntoDockSlot: (draggedKey: String, targetDockSlot: Int) -> Unit,
@@ -191,22 +196,22 @@ fun HomeScreen(
     onPageSizeChanged: (Int) -> Unit,
     onCurrentPageChanged: (Int) -> Unit,
     onPagingStateChanged: (Boolean) -> Unit,
+    onParallaxChanged: (Float) -> Unit,
     onTileSizeChanged: (Dp) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val drawerHint = stringResource(R.string.drawer_open_hint)
 
     val jiggle = remember { Animatable(0f) }
     LaunchedEffect(isEditing) {
         if (isEditing) {
             while (true) {
-                jiggle.animateTo(1f, tween(durationMillis = 125, easing = LinearEasing))
-                jiggle.animateTo(-1f, tween(durationMillis = 125, easing = LinearEasing))
+                jiggle.animateTo(1f, tween(durationMillis = JIGGLE_HALF_CYCLE_MS, easing = FastOutSlowInEasing))
+                jiggle.animateTo(-1f, tween(durationMillis = JIGGLE_HALF_CYCLE_MS, easing = FastOutSlowInEasing))
             }
         } else {
-            jiggle.animateTo(0f, tween(durationMillis = JIGGLE_SETTLE_MS, easing = FastOutSlowInEasing))
+            jiggle.animateTo(0f, tween(durationMillis = JIGGLE_SETTLE_MS, easing = IosEaseOut))
         }
     }
 
@@ -230,6 +235,17 @@ fun HomeScreen(
         initialPage = 0,
         pageCount = { totalPagerPages }
     )
+
+    // Continuous wallpaper parallax without recomposing the home grid
+    LaunchedEffect(pagerState, totalPagerPages) {
+        val denom = (totalPagerPages - 1).coerceAtLeast(1).toFloat()
+        snapshotFlow {
+            ((pagerState.currentPage + pagerState.currentPageOffsetFraction) / denom)
+                .coerceIn(0f, 1f)
+        }.collect { frac ->
+            onParallaxChanged(frac)
+        }
+    }
 
     // Report scrolling state so ShootingStarsSky pauses during page swipes
     LaunchedEffect(pagerState.isScrollInProgress) {
@@ -301,7 +317,7 @@ fun HomeScreen(
             }
     ) {
         val availableWidth = (maxWidth - Spacing.ScreenMargin * 2).coerceAtLeast(240.dp)
-        // Single uniform tile size shared across home grid, dock, App Library, and Spotlight
+        // Single uniform tile size shared across home grid, dock, and App Library
         val uniformIconSize = minOf(
             (availableWidth / GRID_COLUMNS * 0.72f).coerceIn(52.dp, 62.dp),
             ((availableWidth - Spacing.Md * 2 - 24.dp) / GRID_COLUMNS).coerceAtLeast(48.dp)
@@ -324,8 +340,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .systemBarsPadding()
-                .semantics { contentDescription = drawerHint },
+                .systemBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Paged area strictly bounded ABOVE page dots and reserved floating glass dock
@@ -644,8 +659,10 @@ fun HomeScreen(
                                                     iconSize = uniformIconSize,
                                                     cornerRadius = iconCornerRadius(uniformIconSize),
                                                     showLabel = true,
-                                                    onClick = onAppClick,
-                                                    onLongClick = onAppLongClick,
+                                                    onClick = { onAppClick(it, null) },
+                                                    onClickWithBounds = { a, b -> onAppClick(a, b) },
+                                                    onLongClick = { onAppLongClick(it, null) },
+                                                    onLongClickWithBounds = { a, b -> onAppLongClick(a, b) },
                                                     isEditing = isEditing,
                                                     jiggleDegrees = {
                                                         if (isDragged) 0f else jiggle.value * JIGGLE_MAX_DEGREES * direction
@@ -665,7 +682,7 @@ fun HomeScreen(
                 }
             }
 
-            // Reserved page indicator strip (App Library is the final dot)
+            // Reserved crossfading page indicator dots (App Library is the final dot)
             SlidingPageIndicator(
                 pageCount = totalPagerPages,
                 currentPage = pagerState.currentPage,
@@ -673,12 +690,29 @@ fun HomeScreen(
                 modifier = Modifier.padding(top = Spacing.Sm, bottom = Spacing.Sm)
             )
 
-            // Reserved floating pink frosted glass dock (36dp radius, 12dp padding, concentric inner corners)
+            // Dock hides with slide down + fade out (250ms ease-out) in App Library or any menu/sheet
+            val shouldHideDock = isOnLibraryPage || hideDockForOverlay
+            val dockHideProgress by animateFloatAsState(
+                targetValue = if (shouldHideDock) 1f else 0f,
+                animationSpec = tween(durationMillis = 250, easing = IosEaseOut),
+                label = "dockHideProgress"
+            )
+            val dockStudyAlpha by animateFloatAsState(
+                targetValue = if (isStudying) 0.35f else 1f,
+                animationSpec = tween(durationMillis = 400, easing = IosEaseOut),
+                label = "dockStudyAlpha"
+            )
+            val dockSlidePx = with(density) { 112.dp.toPx() }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.ScreenMargin)
                     .padding(bottom = Spacing.Md)
+                    .graphicsLayer {
+                        translationY = dockHideProgress * dockSlidePx
+                        alpha = (1f - dockHideProgress) * dockStudyAlpha
+                    }
                     .onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()
                         dockBoundsInRoot = Rect(
@@ -688,24 +722,18 @@ fun HomeScreen(
                     }
             ) {
                 val dockPadding = ConcentricMetrics.DockPadding
-                val dockBorder = ConcentricMetrics.DockBorderWidth
+                val dockBorder = 0.75.dp
                 val highlightDock = hoveredDockSlot != null && activeDrag != null
-                val dockAlpha by animateFloatAsState(
-                    targetValue = if (isStudying) 0.35f else 1f,
-                    animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
-                    label = "dockStudyAlpha"
-                )
 
                 GlassContainer(
                     cornerRadius = ConcentricMetrics.DockOuterRadius,
                     borderWidth = if (highlightDock) 1.5.dp else dockBorder,
                     topTint = KumkumColors.GlassSurface,
-                    bottomTint = KumkumColors.GlassPinkTintBottom,
+                    bottomTint = KumkumColors.GlassSurface,
                     borderTopColor = if (highlightDock) Color.White else KumkumColors.GlassBorder,
-                    borderBottomColor = if (highlightDock) Color.White.copy(alpha = 0.7f) else KumkumColors.GlassBorderBottom,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = dockAlpha }
+                    borderBottomColor = if (highlightDock) Color.White else KumkumColors.GlassBorder,
+                    elevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
@@ -741,7 +769,7 @@ fun HomeScreen(
                                         }
                                     )
                                     .then(
-                                        if (isEditing && !isOnLibraryPage) {
+                                        if (isEditing && !isOnLibraryPage && !shouldHideDock) {
                                             Modifier.pointerInput(dockApp.componentKey, isEditing) {
                                                 var dockDragOrigin = Offset.Zero
                                                 var dockAccumulatedDelta = Offset.Zero
@@ -823,8 +851,11 @@ fun HomeScreen(
                                     iconSize = uniformIconSize,
                                     cornerRadius = iconCornerRadius(uniformIconSize),
                                     showLabel = false,
-                                    onClick = onAppClick,
-                                    onLongClick = onAppLongClick,
+                                    interactive = !shouldHideDock,
+                                    onClick = { onAppClick(it, null) },
+                                    onClickWithBounds = { a, b -> onAppClick(a, b) },
+                                    onLongClick = { onAppLongClick(it, null) },
+                                    onLongClickWithBounds = { a, b -> onAppLongClick(a, b) },
                                     isEditing = isEditing,
                                     jiggleDegrees = {
                                         if (isDragged) 0f else jiggle.value * JIGGLE_MAX_DEGREES * direction

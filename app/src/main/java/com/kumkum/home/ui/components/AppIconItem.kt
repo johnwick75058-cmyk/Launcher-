@@ -2,7 +2,7 @@ package com.kumkum.home.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -34,8 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -44,6 +46,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -61,18 +65,19 @@ import com.kumkum.home.data.AppRepository
 import com.kumkum.home.model.AppEntry
 import com.kumkum.home.model.CustomIconSpec
 import com.kumkum.home.ui.theme.KumkumColors
-import com.kumkum.home.ui.theme.concentricRadius
 import com.kumkum.home.ui.theme.iconCornerRadius
 
 private const val ICON_PRESS_SCALE = 0.92f
 private const val ICON_PRESS_DURATION_MS = 90
 private const val ICON_CROSSFADE_MS = 200
 private const val STUDY_FADE_MS = 400
+private val IosEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * iOS-style rounded-square app icon with exact-shape skeleton crossfade (200ms),
- * 90ms scale-to-0.92 press feedback, long-press menu hook, edit-mode jiggle & minus badge,
- * and Study Mode fade (0.35 alpha + muted saturation in 400ms).
+ * Classic iOS 18 squircle icon:
+ * - Flat icon tile with zero glass frame or border behind it.
+ * - Subtle drop shadow + 12sp white single-line label with soft shadow.
+ * - Captures non-reactive root bounds for app-open zoom and anchored long-press menu.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -87,12 +92,15 @@ fun AppIconItem(
     onClick: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = iconCornerRadius(iconSize),
+    onClickWithBounds: ((AppEntry, Rect) -> Unit)? = null,
     onLongClick: ((AppEntry) -> Unit)? = null,
+    onLongClickWithBounds: ((AppEntry, Rect) -> Unit)? = null,
     isEditing: Boolean = false,
     jiggleDegrees: () -> Float = { 0f },
     showRemoveBadge: Boolean = false,
     onRemoveClick: (() -> Unit)? = null,
     isDraggedSource: Boolean = false,
+    isLiftedForMenu: Boolean = false,
     interactive: Boolean = true,
     dimForStudy: Boolean = false
 ) {
@@ -100,11 +108,17 @@ fun AppIconItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = remember { Animatable(1f) }
+    val tileBoundsRef = remember { arrayOf(Rect.Zero) }
 
     val studyAlpha by animateFloatAsState(
         targetValue = if (dimForStudy) 0.35f else 1f,
-        animationSpec = tween(durationMillis = STUDY_FADE_MS, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = STUDY_FADE_MS, easing = IosEaseOut),
         label = "studyIconAlpha"
+    )
+    val liftScale by animateFloatAsState(
+        targetValue = if (isLiftedForMenu) 1.08f else 1f,
+        animationSpec = tween(durationMillis = 220, easing = IosEaseOut),
+        label = "iconLiftScale"
     )
 
     val desaturateFilter = remember(dimForStudy) {
@@ -119,18 +133,12 @@ fun AppIconItem(
         if (isPressed && interactive && !isEditing) {
             scale.animateTo(
                 targetValue = ICON_PRESS_SCALE,
-                animationSpec = tween(
-                    durationMillis = ICON_PRESS_DURATION_MS,
-                    easing = FastOutSlowInEasing
-                )
+                animationSpec = tween(durationMillis = ICON_PRESS_DURATION_MS, easing = IosEaseOut)
             )
         } else {
             scale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.52f,
-                    stiffness = 500f
-                )
+                animationSpec = spring(dampingRatio = 1.0f, stiffness = 460f)
             )
         }
     }
@@ -155,32 +163,36 @@ fun AppIconItem(
         }
     }
 
-    val tileBorderWidth = 0.75.dp
     val tileShape = RoundedCornerShape(cornerRadius)
-    val innerIconRadius = concentricRadius(outer = cornerRadius, padding = 0.dp, border = tileBorderWidth)
-    val innerIconShape = RoundedCornerShape(innerIconRadius)
-
     val labelShadow = remember {
-        Shadow(
-            color = KumkumColors.TextShadow,
-            offset = Offset(0f, 1.5f),
-            blurRadius = 6f
-        )
+        Shadow(color = KumkumColors.TextShadow, offset = Offset(0f, 1.5f), blurRadius = 6f)
     }
 
     val clickModifier = if (interactive && !isEditing) {
         Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
-            onClick = { onClick(app) },
-            onLongClick = onLongClick?.let { callback ->
+            onClick = {
+                val cb = onClickWithBounds
+                if (cb != null && tileBoundsRef[0] != Rect.Zero) {
+                    cb(app, tileBoundsRef[0])
+                } else {
+                    onClick(app)
+                }
+            },
+            onLongClick = if (onLongClickWithBounds != null || onLongClick != null) {
                 {
                     if (!dimForStudy) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        callback(app)
+                        val bcb = onLongClickWithBounds
+                        if (bcb != null && tileBoundsRef[0] != Rect.Zero) {
+                            bcb(app, tileBoundsRef[0])
+                        } else {
+                            onLongClick?.invoke(app)
+                        }
                     }
                 }
-            }
+            } else null
         )
     } else {
         Modifier
@@ -189,8 +201,8 @@ fun AppIconItem(
     Column(
         modifier = modifier
             .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
+                scaleX = scale.value * liftScale
+                scaleY = scale.value * liftScale
                 rotationZ = jiggleDegrees()
                 alpha = if (isDraggedSource) 0.22f else studyAlpha
             }
@@ -198,57 +210,43 @@ fun AppIconItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier
+                .size(iconSize)
+                .onGloballyPositioned { coords ->
+                    val pos = coords.positionInRoot()
+                    tileBoundsRef[0] = Rect(
+                        offset = pos,
+                        size = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
+                    )
+                }
+                .shadow(
+                    elevation = if (isLiftedForMenu) 12.dp else 2.dp,
+                    shape = tileShape,
+                    ambientColor = Color(0x28000000),
+                    spotColor = Color(0x36000000)
+                )
+                .clip(tileShape),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(tileShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                KumkumColors.SoftWhite.copy(alpha = 0.24f),
-                                KumkumColors.BlushPink.copy(alpha = 0.16f)
-                            )
-                        )
+            Crossfade(
+                targetState = iconBitmap,
+                animationSpec = tween(durationMillis = ICON_CROSSFADE_MS, easing = IosEaseOut),
+                label = "iconCrossfade"
+            ) { targetBitmap ->
+                if (targetBitmap != null) {
+                    Image(
+                        bitmap = targetBitmap,
+                        contentDescription = app.label,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = desaturateFilter,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    .border(
-                        width = tileBorderWidth,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                KumkumColors.SoftWhite.copy(alpha = 0.42f),
-                                KumkumColors.SoftWhite.copy(alpha = 0.12f)
-                            )
-                        ),
-                        shape = tileShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Crossfade(
-                    targetState = iconBitmap,
-                    animationSpec = tween(durationMillis = ICON_CROSSFADE_MS),
-                    label = "iconCrossfade"
-                ) { targetBitmap ->
-                    if (targetBitmap != null) {
-                        Image(
-                            bitmap = targetBitmap,
-                            contentDescription = app.label,
-                            contentScale = ContentScale.Crop,
-                            colorFilter = desaturateFilter,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(innerIconShape)
-                        )
-                    } else {
-                        // Exact-shape skeleton placeholder while icon loads
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(innerIconShape)
-                                .background(KumkumColors.SkeletonTint)
-                        )
-                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(KumkumColors.SkeletonTint)
+                    )
                 }
             }
 
@@ -258,11 +256,10 @@ fun AppIconItem(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .offset(x = (-6).dp, y = (-6).dp)
+                        .offset(x = 2.dp, y = 2.dp)
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(Color(0xE8FFE8F0))
-                        .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                        .background(Color(0xE8F2F2F7))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -271,10 +268,7 @@ fun AppIconItem(
                         .semantics { contentDescription = removeCd },
                     contentAlignment = Alignment.Center
                 ) {
-                    MinusVectorIcon(
-                        color = Color(0xFF9C295B),
-                        modifier = Modifier.size(12.dp)
-                    )
+                    MinusVectorIcon(color = KumkumColors.TextOnLightGlass, modifier = Modifier.size(12.dp))
                 }
             }
         }

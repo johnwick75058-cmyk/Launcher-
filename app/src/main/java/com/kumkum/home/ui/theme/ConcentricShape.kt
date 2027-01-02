@@ -48,9 +48,9 @@ object ConcentricMetrics {
     val DockIconRadius = concentricRadius(DockOuterRadius, DockPadding, DockBorderWidth)
     val DockIconSize = 60.dp
 
-    // iOS Pill Buttons & Search Pills: 50dp height, 25dp radius - 4dp - 1dp = 20dp (>= 12.5dp)
+    // iOS 18 rounded-rect buttons (50dp height, 14dp radius) & App Library search pill (25dp radius)
     val ButtonHeight = Spacing.ButtonHeight
-    val ButtonRadius = 25.dp
+    val ButtonRadius = 14.dp
     val SearchPillHeight = Spacing.ButtonHeight
     val SearchPillRadius = 25.dp
     val SearchPillBorderWidth = 1.dp
@@ -61,7 +61,7 @@ object ConcentricMetrics {
         SearchPillBorderWidth
     )
 
-    // Spotlight top sheet: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp)
+    // Sheet top corners: 28dp outer - 12dp padding - 1dp border = 15dp (>= 14dp)
     val DrawerTopRadius = 28.dp
     val DrawerBorderWidth = 1.dp
     val DrawerHorizontalPadding = Spacing.ScreenMargin
